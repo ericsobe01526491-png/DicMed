@@ -1,8 +1,8 @@
 "use strict";
 // Service worker DicMed : permet d'utiliser le dictionnaire sans connexion.
 // Stratégie : le RÉSEAU D'ABORD (toujours la dernière version quand on est en ligne), le cache seulement hors connexion.
-const CACHE = "dicmed-v3";
-const FICHIERS = ["./", "index.html", "style.css", "app.js", "decoder.js", "bio.js", "calculateurs.js", "pwa.js", "manifest.webmanifest",
+const CACHE = "dicmed-v7";
+const FICHIERS = ["./", "index.html", "style.css", "app.js", "decoder.js", "bio.js", "calculateurs.js", "calculateurs-lot2.js", "fiche-temperature.js", "cycle.js", "pwa.js", "manifest.webmanifest",
                   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "data/termes.json", "data/bio.json"];
 
 self.addEventListener("install", e => e.waitUntil(
@@ -34,4 +34,10 @@ self.addEventListener("fetch", e => {
       })
       .catch(() => caches.open(CACHE).then(c => c.match(r.url, {ignoreSearch: true}).then(x => x || (r.mode === "navigate" ? c.match("index.html", {ignoreSearch: true}) : undefined))))
   );
+});
+
+// Clic sur un rappel du suivi du cycle : ouvre (ou ramène) DicMed sur la rubrique, sans afficher de donnée intime.
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type: "window", includeUncontrolled: true}).then(l => l.length ? l[0].focus() : self.clients.openWindow("./#cycle")));
 });

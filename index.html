@@ -64,7 +64,7 @@
 <section id="vue-calc" hidden>
   <div class="hero">
     <h1>Calculateurs médicaux</h1>
-    <p>IMC, pression artérielle moyenne, débit de perfusion, âge gestationnel… Les calculs se font sur votre appareil, sans connexion et sans rien enregistrer.</p>
+    <p>IMC, pression artérielle moyenne, débit de perfusion, clairance de la créatinine, calculs de doses, fiche de température… Les calculs se font sur votre appareil, sans connexion et sans rien enregistrer.</p>
   </div>
   <div id="calc-zone"></div>
   <p class="note"><strong>Information importante.</strong> Ces calculateurs sont des outils d’information. Leurs résultats ne sont ni un diagnostic ni une prescription et ne remplacent pas l’avis d’un professionnel de santé.</p>
@@ -77,6 +77,14 @@
   </div>
   <div id="bio-liste"></div>
   <p class="note"><strong>Information importante.</strong> « Bio » ou « naturel » ne veut pas dire sans risque. Demandez l’avis d’un professionnel de santé avant d’utiliser un traitement, surtout en cas de maladie, de grossesse ou de médicaments en cours.</p>
+</section>
+
+<section id="vue-cycle" hidden>
+  <div class="hero">
+    <h1>Suivi du cycle menstruel</h1>
+    <p>Comprendre, suivre, prendre soin de soi. Vos données restent sur votre appareil : rien n’est envoyé sur Internet.</p>
+  </div>
+  <div id="cycle-zone"></div>
 </section>
 
 <section id="vue-reflexe" hidden>
@@ -96,6 +104,7 @@
     <a href="#decoder" id="n-dec" aria-label="Décoder un mot"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>Décoder un mot</span></a>
     <a href="#calc" id="n-calc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg><span>Calculateurs médicaux</span></a>
     <a href="#bio" id="n-bio" aria-label="Bio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg><span>Bio</span></a>
+    <a href="#cycle" id="n-cycle" aria-label="Suivi du cycle menstruel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><span>Suivi du cycle</span></a>
     <a href="#reflexe" id="n-reflexe" aria-label="Réflexe naturel"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Réflexe naturel</span></a>
   </nav>
   <button id="dial-btn" class="dial-btn" type="button" aria-expanded="false" aria-controls="dial-liste" aria-label="Ouvrir le menu des rubriques"><span class="plus" aria-hidden="true">+</span></button>
@@ -152,10 +161,13 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
-<script src="app.js?v=20261112a"></script>
+<script src="app.js?v=20261128a"></script>
 <script src="decoder.js?v=20261112a"></script>
 <script src="bio.js?v=20261112a"></script>
-<script src="calculateurs.js?v=20261112a"></script>
+<script src="calculateurs-lot2.js?v=20261127a"></script>
+<script src="fiche-temperature.js?v=20261128a"></script>
+<script src="calculateurs.js?v=20261127a"></script>
+<script src="cycle.js?v=20261129a"></script>
 <script src="pwa.js?v=20261112a"></script>
 </body>
 </html>

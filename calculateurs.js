@@ -6,6 +6,7 @@
   const REDUIT = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const COUL = {bleu: "#6db3ff", vert: "#18c8c4", orange: "#ffa94d", rouge: "#ff6b6b"};
   const fmt = (x, d = 1) => new Intl.NumberFormat("fr-FR", {minimumFractionDigits: d, maximumFractionDigits: d}).format(x);
+  const nb = x => new Intl.NumberFormat("fr-FR", {maximumFractionDigits: 3}).format(x);
   const num = s => { const t = String(s == null ? "" : s).trim().replace(",", "."); return /^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN; };
   const msDate = s => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); if (!m) return NaN;
@@ -68,7 +69,7 @@
 
   // ------------------------------------------------------------ définition des calculateurs
   const CATEGORIES = [["nutrition", "Nutrition et anthropométrie"], ["cardio", "Cardiologie"], ["soins", "Soins infirmiers"],
-    ["obstetrique", "Gynécologie et obstétrique"], ["biologie", "Biologie et néphrologie"], ["conversions", "Calculs et conversions médicales"]];
+    ["obstetrique", "Gynécologie et obstétrique"], ["biologie", "Biologie et néphrologie"], ["pharmaco", "Pharmacologie et calculs de doses"], ["suivi", "Fiches de suivi du patient"], ["conversions", "Calculs et conversions médicales"]];
   const AVERT = "Outil d’information : le résultat n’est ni un diagnostic ni une prescription. Il ne remplace pas l’avis d’un professionnel de santé.";
   const POIDS = {id: "poids", label: "Poids", unite: "kg", min: 2, max: 400, pas: 1, depart: 70, aide: "Ex. : 70"};
   const TAILLE = {id: "taille", label: "Taille", unite: "cm", min: 50, max: 250, pas: 1, depart: 170, aide: "Ex. : 175"};
@@ -282,6 +283,8 @@
       precautions: ["Le calcul suppose une date de dernières règles fiable et une ovulation vers le milieu du cycle. La date fixée à l’échographie de datation peut remplacer celle-ci.", AVERT],
       refs: ["Baskett TF, Nagele F. Naegele’s rule: a reappraisal. BJOG 2000 ; 107 : 1433-1435.", "Haute Autorité de santé (HAS) : suivi et orientation des femmes enceintes."]}
   ];
+  if (typeof window.CALC_FICHE === "function") CALCULATEURS.push(...window.CALC_FICHE({AVERT}));
+  if (typeof window.CALC_LOT2 === "function") CALCULATEURS.push(...window.CALC_LOT2({fmt, COUL, jauge, AVERT}));
   window.CALC_DICMED = CALCULATEURS;
 
   // ------------------------------------------------------------ interface
@@ -318,7 +321,7 @@
     zone.replaceChildren(...CATEGORIES.map(([cle, nom]) => {
       const liste = CALCULATEURS.filter(c => c.cat === cle);
       return h("section", {class: "calc-cat"}, h("h2", {}, nom),
-        liste.length ? h("div", {class: "grid"}, liste.map(c => h("button", {class: "card", type: "button", onclick: () => detail(c)}, h("strong", {}, c.nom), h("span", {class: "snip"}, c.def))))
+        liste.length ? h("div", {class: "grid"}, liste.map(c => h("button", {class: "card", type: "button", onclick: () => c.ouvrir ? c.ouvrir(zone, catalogue) : detail(c)}, h("strong", {}, c.nom), h("span", {class: "snip"}, c.def))))
           : h("p", {class: "vide"}, "Calculateurs bientôt disponibles."));
     }));
     window.scrollTo(0, 0);
@@ -378,7 +381,7 @@
         const n = num(val);
         if (String(val).trim() === "") { if (f.optionnel) v[f.id] = null; else faute(f, "Ce champ est obligatoire."); }
         else if (isNaN(n)) faute(f, "Saisissez un nombre (par exemple 70 ou 70,5).");
-        else if (n < f.min || n > f.max) faute(f, "La valeur doit être comprise entre " + fmt(f.min, f.min % 1 ? 1 : 0) + " et " + fmt(f.max, f.max % 1 ? 1 : 0) + (f.unite ? " " + f.unite : "") + ".");
+        else if (n < f.min || n > f.max) faute(f, "La valeur doit être comprise entre " + nb(f.min) + " et " + nb(f.max) + (f.unite ? " " + f.unite : "") + ".");
         else v[f.id] = n;
       });
       if (ok && c.champs.some(f => f.type === "lignes") && v.apports.length + v.pertes.length === 0) { globale.textContent = "Saisissez au moins un apport ou une perte."; ok = false; }
@@ -415,6 +418,7 @@
         h("p", {class: "calc-securite"}, AVERT),
         h("div", {class: "calc-panneau"}, h("h3", {class: "panneau-titre"}, c.titrePanneau || c.nom), form, resultat),
         h("section", {class: "calc-info"}, h("h3", {}, "Formule utilisée"), h("p", {class: "formule"}, c.formule),
+          c.exemple ? [h("h3", {}, "Exemple de validation"), h("p", {}, c.exemple)] : null,
           h("h3", {}, "Précautions et limites"), h("ul", {}, c.precautions.map(p => h("li", {}, p))),
           h("h3", {}, "Références"), h("ul", {class: "refs"}, c.refs.map(p => h("li", {}, p))))));
     window.scrollTo(0, 0);
