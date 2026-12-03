@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 et plus : exclus de la sauvegarde cloud et du transfert vers un nouveau téléphone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="dicmed_rappels.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="dicmed_rappels.xml" />
+    </device-transfer>
+</data-extraction-rules>

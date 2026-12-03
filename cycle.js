@@ -45,7 +45,25 @@
     });
     return {rec, pr, fe, ov};
   }
-  const API = {calculer, ensembles, add, diff};
+  // Rappels à programmer sur le téléphone : instants en minutes depuis 1970, heure locale choisie, jusqu'à ~6 cycles (1 seul si cycles irréguliers).
+  function rappelsFuturs(S, nowMs) {
+    const n = S.reg.notif, t = new Date(nowMs), auj = t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()), C = calculer(S, auj), [hh, mm] = (n.heure || "09:00").split(":").map(Number), out = new Set();
+    const ajout = (jour, av) => { const [y, m, d] = add(jour, -(av || 0)).split("-").map(Number), ts = new Date(y, m - 1, d, hh, mm).getTime(); if (ts > nowMs && ts < nowMs + 400 * J) out.add(Math.floor(ts / 60000)); };
+    if (C.next && C.ref) {
+      const L = Math.round(C.ref);
+      for (let k = 1; k <= (C.irr ? 1 : 6); k++) {
+        const a = k === 1 && C.irr ? C.next.min : add(C.dernier.debut, L * k), ov = add(a, -LUTEALE);
+        if (n.regles.on) ajout(a, n.regles.j);
+        if (n.fertile.on) ajout(add(ov, -5), n.fertile.j);
+        if (n.ovul.on) ajout(ov, n.ovul.j);
+        if (n.fin.on) ajout(add(a, C.dureeR), 0);
+      }
+    }
+    if (n.fin.on && C.dernier && !C.dernier.fin) ajout(add(C.dernier.debut, C.dureeR), 0);
+    if (n.journal.on) for (let i = 0; i < 60; i++) ajout(add(auj, i), 0);
+    return [...out].sort((a, b) => a - b).slice(0, 300);
+  }
+  const API = {calculer, ensembles, add, diff, rappelsFuturs};
   if (typeof window !== "undefined") window.CycleCalc = API;
   if (typeof document === "undefined" || typeof h === "undefined") return;
 
@@ -107,7 +125,7 @@
           rg && h("button", {type: "button", class: "cy-lien", onclick: () => supprRegle(rg.id)}, "Supprimer"),
           sel <= t && h("button", {type: "button", class: "cy-lien", onclick: () => { jdate = sel; aller("journal"); }}, "Journal de ce jour"))));
   }
-  function supprRegle(id) { if (!confirm("Supprimer cet enregistrement de règles ?")) return; S.regles = S.regles.filter(r => r.id !== id); sauver(); render(); }
+  function supprRegle(id) { if (!confirm("Supprimer cet enregistrement de règles ?")) return; S.regles = S.regles.filter(r => r.id !== id); sauver(); render(); syncNatif(false); }
 
   function regles() {
     const f = edit || {debut: aujourdhui(), fin: "", int: "m", note: ""}, t = aujourdhui(), deb = h("input", {type: "date", max: t, value: f.debut}), fin = h("input", {type: "date", max: t, value: f.fin}),
@@ -121,7 +139,7 @@
           if (d && S.regles.some(r => r.id !== f.id && d <= (r.fin || r.debut) && last >= r.debut)) er1.push("Ces dates chevauchent des règles déjà enregistrées.");
           if (er1.length) { er.textContent = er1.join(" "); return; }
           const o = {id: f.id || Date.now().toString(36), debut: d, fin: e || null, int: it.value, note: nt.value.trim()};
-          S.regles = S.regles.filter(r => r.id !== o.id).concat(o); sauver(); sel = d; mois = d.slice(0, 7); aller(retourEcr);
+          S.regles = S.regles.filter(r => r.id !== o.id).concat(o); sauver(); sel = d; mois = d.slice(0, 7); aller(retourEcr); syncNatif(false);
         }}, "Enregistrer"), h("button", {type: "button", class: "cy-lien", onclick: () => aller(retourEcr)}, "Annuler"))));
   }
 
@@ -166,22 +184,24 @@
   }
 
   function reglages() {
-    const n = S.reg.notif, ch = (lib, o, avecJ) => h("div", {class: "cy-ligne"}, h("label", {class: "cy-sw"}, h("input", {type: "checkbox", checked: o.on, onchange: e => { o.on = e.target.checked; sauver(); }}), lib),
-      avecJ && h("select", {"aria-label": "Jours à l’avance", onchange: e => { o.j = +e.target.value; sauver(); }}, [0, 1, 2, 3, 5, 7].map(j => h("option", {value: j, selected: j === o.j}, j === 0 ? "le jour même" : j + " j avant"))));
+    const n = S.reg.notif, ch = (lib, o, avecJ) => h("div", {class: "cy-ligne"}, h("label", {class: "cy-sw"}, h("input", {type: "checkbox", checked: o.on, onchange: e => { o.on = e.target.checked; sauver(); syncNatif(false); }}), lib),
+      avecJ && h("select", {"aria-label": "Jours à l’avance", onchange: e => { o.j = +e.target.value; sauver(); syncNatif(false); }}, [0, 1, 2, 3, 5, 7].map(j => h("option", {value: j, selected: j === o.j}, j === 0 ? "le jour même" : j + " j avant"))));
     const hab = h("input", {type: "number", min: 15, max: 90, inputmode: "numeric", value: S.reg.cycleHab || "", placeholder: "Ex. : 28"}), hr = h("input", {type: "number", min: 1, max: 14, inputmode: "numeric", value: S.reg.reglesHab || "", placeholder: "Ex. : 5"}), er = h("p", {class: "cy-err", role: "alert"}), ok = h("p", {class: "cy-ok", role: "status"});
     const perm = "Notification" in window ? Notification.permission : "indisponible";
     return h("div", {}, h("h2", {class: "cy-titre"}, "Paramètres"),
       carte(h("strong", {}, "Durées habituelles (facultatif)"), h("label", {}, "Durée habituelle du cycle (jours)", hab), h("label", {}, "Durée habituelle des règles (jours)", hr), er, ok,
         h("button", {type: "button", class: "cy-bouton", onclick: () => { const a = hab.value ? +hab.value : null, b = hr.value ? +hr.value : null;
           if ((a != null && (!Number.isInteger(a) || a < 15 || a > 90)) || (b != null && (!Number.isInteger(b) || b < 1 || b > 14))) { er.textContent = "Cycle : entier de 15 à 90 jours. Règles : entier de 1 à 14 jours."; ok.textContent = ""; return; }
-          S.reg.cycleHab = a; S.reg.reglesHab = b; sauver(); er.textContent = ""; ok.textContent = "Enregistré."; }}, "Enregistrer")),
-      carte(h("strong", {}, "Rappels"), h("div", {class: "cy-ligne"}, h("label", {class: "cy-sw"}, h("input", {type: "checkbox", checked: n.actif, onchange: async e => { n.actif = e.target.checked; if (n.actif && "Notification" in window && Notification.permission === "default") await Notification.requestPermission().catch(() => {}); sauver(); lancer(); render(); }}), "Activer les rappels")),
+          S.reg.cycleHab = a; S.reg.reglesHab = b; sauver(); syncNatif(false); er.textContent = ""; ok.textContent = "Enregistré."; }}, "Enregistrer")),
+      carte(h("strong", {}, "Rappels"), h("div", {class: "cy-ligne"}, h("label", {class: "cy-sw"}, h("input", {type: "checkbox", checked: n.actif, onchange: async e => { n.actif = e.target.checked; if (natif()) { syncNatif(n.actif); sauver(); render(); return; } if (n.actif && "Notification" in window && Notification.permission === "default") await Notification.requestPermission().catch(() => {}); sauver(); lancer(); render(); }}), "Activer les rappels")),
         ch("Prochaines règles", n.regles, true), ch("Période fertile estimée", n.fertile, true), ch("Ovulation estimée", n.ovul, true), ch("Rappel quotidien du journal", n.journal), ch("Enregistrer la fin des règles", n.fin),
-        h("label", {}, "Heure des rappels", h("input", {type: "time", value: n.heure, onchange: e => { n.heure = e.target.value || "09:00"; sauver(); }})),
-        h("p", {class: "cy-info"}, "Autorisation du navigateur : " + (perm === "granted" ? "accordée" : perm === "denied" ? "refusée (à modifier dans les réglages Android)" : perm === "default" ? "pas encore demandée" : "non disponible") + ". Les rappels s’affichent quand DicMed est ouvert. Pour des rappels application fermée et après redémarrage, le paquet Android doit être adapté : cette fonction n’est pas encore active. Les notifications restent neutres, sans donnée intime.")),
+        h("label", {}, "Heure des rappels", h("input", {type: "time", value: n.heure, onchange: e => { n.heure = e.target.value || "09:00"; sauver(); syncNatif(false); }})),
+        natif() ? h("div", {}, h("p", {class: "cy-info"}, "Rappels programmés sur le téléphone : ils arrivent application fermée et après un redémarrage, sans connexion. " + (S.sync ? "Dernière synchronisation : " + new Date(S.sync).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"}) + ". " : "") + "Si des rappels n’arrivent pas, autorisez DicMed sans restriction de batterie dans les réglages Android (certains téléphones bloquent les alarmes en arrière-plan). Le rappel quotidien du journal est envoyé même si le journal est déjà rempli. Les notifications restent neutres, sans donnée intime."),
+          h("button", {type: "button", class: "cy-lien", onclick: () => syncNatif(true)}, "Synchroniser les rappels maintenant"))
+        : h("p", {class: "cy-info"}, "Autorisation du navigateur : " + (perm === "granted" ? "accordée" : perm === "denied" ? "refusée (à modifier dans les réglages)" : perm === "default" ? "pas encore demandée" : "non disponible") + ". Dans le navigateur, les rappels s’affichent quand DicMed est ouvert. Installez l’application Android DicMed pour des rappels programmés sur le téléphone. Les notifications restent neutres, sans donnée intime.")),
       carte(h("strong", {}, "Mes données"), h("p", {}, "Elles restent sur cet appareil. Rien n’est envoyé à un serveur, et ce module est indépendant des favoris."),
         h("div", {class: "cy-actions"}, h("button", {type: "button", class: "cy-bouton", onclick: () => { const a = h("a", {href: URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type: "application/json"})), download: "dicmed-cycle-" + aujourdhui() + ".json"}); document.body.append(a); a.click(); a.remove(); }}, "Exporter mes données"),
-          h("button", {type: "button", class: "cy-lien", onclick: () => { if (confirm("Supprimer définitivement TOUTES les données du suivi du cycle sur cet appareil ?")) { S = vide(); sauver(); bandeau = []; render(); } }}, "Tout supprimer"))),
+          h("button", {type: "button", class: "cy-lien", onclick: () => { if (confirm("Supprimer définitivement TOUTES les données du suivi du cycle sur cet appareil ?")) { S = vide(); sauver(); bandeau = []; render(); syncNatif(false); } }}, "Tout supprimer"))),
       erreurStockage && h("p", {class: "cy-err", role: "alert"}, "Enregistrement impossible sur cet appareil : exportez vos données."));
   }
 
@@ -191,6 +211,17 @@
     const C = calculer(S, aujourdhui()), tab = (k, lib, ico) => h("button", {type: "button", class: "cy-tab" + ((ONG[ecran] || ecran) === k ? " on" : ""), onclick: () => aller(k)}, ic(ico, 18), h("span", {}, lib));
     z.replaceChildren(h("div", {class: "cy"}, h("div", {class: "cy-tabs"}, tab("accueil", "Accueil", "home"), tab("journal", "Journal", "journal"), tab("stats", "Statistiques", "stats"), tab("reglages", "Paramètres", "gear")), ECR[ecran](C),
       h("p", {class: "cy-info"}, "Module de suivi et d’information : il ne pose pas de diagnostic. Les prévisions sont incertaines, surtout si vos cycles sont irréguliers. Consultez un professionnel de santé en cas de douleurs importantes, de saignements anormaux ou de retard de règles inhabituel.")));
+  }
+
+  // ------------------------------------------------------------ rappels programmés sur le téléphone (application Android DicMed)
+  const PKG = "io.github.ericsobe01526491_png.twa";
+  const natif = () => { try { if (/[?&]source=app\b/.test(location.search) || (document.referrer || "").indexOf("android-app://" + PKG) === 0) localStorage.setItem("dicmed_android", "1"); return localStorage.getItem("dicmed_android") === "1"; } catch { return false; } };
+  // À appeler DANS un geste de l'utilisatrice (Chrome n'ouvre un lien intent:// que dans ce cas).
+  function syncNatif(avecAutorisation) {
+    if (!natif()) return;
+    const n = S.reg.notif, q = n.actif ? "d=" + rappelsFuturs(S, Date.now()).join(",") + (avecAutorisation ? "&p=1" : "") : "c=1";
+    S.sync = Date.now(); sauver();
+    try { location.href = "intent://sync?" + q + "#Intent;scheme=dicmed;package=" + PKG + ";end"; } catch {}
   }
 
   // ------------------------------------------------------------ rappels (niveau navigateur : application ouverte)
@@ -206,7 +237,7 @@
     bandeau = L.map(x => x[1]);
     const nouveaux = L.filter(x => !S.vus[x[0]]); if (!nouveaux.length) return;
     nouveaux.forEach(x => { S.vus[x[0]] = t; }); for (const k in S.vus) if (diff(t, S.vus[k]) > 60) delete S.vus[k]; sauver();
-    if ("Notification" in window && Notification.permission === "granted") {
+    if (!natif() && "Notification" in window && Notification.permission === "granted") {
       const corps = "DicMed : votre calendrier de suivi est à consulter.";
       (navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready.then(r => r.showNotification("DicMed", {body: corps, tag: "dicmed-cycle", icon: "icons/icon-192.png", silent: true})) : Promise.reject()).catch(() => { try { new Notification("DicMed", {body: corps}); } catch {} });
     }

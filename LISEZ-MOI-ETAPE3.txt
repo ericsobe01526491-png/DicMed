@@ -1,0 +1,62 @@
+DICMED — ÉTAPE 3 : BULLE FLOTTANTE
+==================================
+
+PRÉREQUIS : l'étape 2 est en place (ProcessTextActivity, app.js et sw.js de l'étape 2). Ce paquet REMPLACE ProcessTextActivity.java
+et AndroidManifest.xml par des versions qui contiennent aussi l'étape 2. Le site (app.js, sw.js) ne change pas à cette étape.
+
+CE QUI CHANGE
+  - Sélectionner un mot > « Chercher dans DicMed » affiche maintenant une petite bulle par-dessus l'application (PDF, navigateur...).
+  - Bulle compacte : logo, terme, définition simplifiée, boutons Développer, Réduire (—) et Fermer (✕). Coins arrondis, légèrement transparente.
+  - « Développer » : la fiche complète (rubriques non vides seulement, aucune information ajoutée). « Ouvrir dans DicMed » ouvre l'application.
+  - « — » : réduit la bulle en pastille ronde ; toucher la pastille la rouvre. L'en-tête (ou la pastille) se glisse pour la déplacer.
+  - Un nouveau mot sélectionné pendant que la bulle est ouverte remplace le contenu ; le bouton « ‹ terme précédent » revient en arrière.
+  - Tout fonctionne SANS Internet : la page de la bulle et les 2380 fiches sont dans l'application (dossier assets/bulle).
+  - La première fois, une fenêtre explique l'autorisation « Affichage par-dessus les autres applications » (rien n'est contourné).
+    Choix : « Autoriser » / « Ouvrir DicMed seulement » / « Ne plus proposer » (désactive la bulle ; le réglage arrive à l'étape 4).
+
+1) PROJET ANDROID (Android Studio) — copier au même emplacement
+   AJOUTER (nouveaux fichiers), dans app/src/main/java/io/github/ericsobe01526491_png/twa/ :
+        BubbleService.java
+        BubblePermissionActivity.java
+        PermissionBulle.java
+   REMPLACER (garde une copie de l'ancien) :
+        ProcessTextActivity.java   -> app/src/main/java/io/github/ericsobe01526491_png/twa/ProcessTextActivity.java
+        AndroidManifest.xml        -> app/src/main/AndroidManifest.xml
+   AJOUTER le dossier (le créer s'il n'existe pas) :
+        assets/bulle/bulle.html    -> app/src/main/assets/bulle/bulle.html
+        assets/bulle/termes.json   -> app/src/main/assets/bulle/termes.json     (3,2 Mo : copie du dictionnaire)
+   app/build.gradle : augmenter versionCode d'une unité. Ne PAS toucher applicationId. Aucune nouvelle dépendance.
+   Signer avec la MÊME clé que la version actuelle.
+
+2) METTRE À JOUR LES DONNÉES DE LA BULLE
+   La bulle lit sa propre copie du dictionnaire : à chaque nouvelle version de data/termes.json sur le site, recopie ce fichier dans
+   app/src/main/assets/bulle/termes.json puis recompile l'APK (sinon la bulle garde les anciennes fiches).
+   Si tu ajoutes de nouvelles rubriques dans app.js (LABELS), préviens-moi : je régénère bulle.html.
+
+3) AUTORISATION (Samsung A51)
+   Si besoin de la retirer ou de la rétablir : Réglages > Applications > ⋮ > Accès spécial > Apparaître en haut > DicMed.
+   La notification « Bulle DicMed ouverte » est exigée par Android pour garder la bulle active ; son bouton « Fermer » l'arrête.
+
+4) TESTS
+   [ ] DicMed s'ouvre et fonctionne comme avant (recherche, calculateurs, cycle, rappels, fiche de température).
+   [ ] Première sélection d'un mot : la fenêtre d'explication apparaît ; « Autoriser » ouvre l'écran Android ; après avoir activé, la bulle s'affiche.
+   [ ] Dans un PDF puis dans un navigateur : la bulle s'affiche avec le terme et sa définition simplifiée.
+   [ ] Mot inconnu : message « Aucun terme trouvé », sans plantage. Mot au pluriel (« poumons ») : trouvé.
+   [ ] Développer / Réduire la fiche ; faire défiler la fiche.
+   [ ] Déplacer la bulle (glisser l'en-tête) ; la réduire en pastille, déplacer la pastille, la toucher pour rouvrir.
+   [ ] Sélectionner un 2e puis un 3e mot : le contenu change ; « ‹ » revient au mot précédent.
+   [ ] Fermer (✕), puis vérifier que le PDF ou la page web est exactement là où on l'avait laissé.
+   [ ] Tourner le téléphone : la bulle reste dans l'écran.
+   [ ] Mode avion : la bulle affiche toujours les fiches.
+   [ ] Bouton « Ouvrir dans DicMed » : DicMed s'ouvre sur le terme et la bulle se ferme.
+   [ ] Refuser l'autorisation : « Ouvrir DicMed seulement » ouvre DicMed en plein écran comme à l'étape 2.
+
+5) RETOUR ARRIÈRE
+   Remettre les anciens ProcessTextActivity.java et AndroidManifest.xml (étape 2), supprimer les 3 nouveaux .java et le dossier assets/bulle.
+
+LIMITES CONNUES
+   - Code non compilé ni testé sur téléphone par moi (la logique de recherche de la page a été testée sur tes 2380 fiches).
+   - Les réglages (taille, transparence, thème, couleur, bulle persistante) sont déjà lus par la bulle, mais leur écran « Paramètres » arrive à l'étape 4 :
+     pour l'instant ce sont les valeurs par défaut.
+   - Sur Xiaomi, Tecno, Infinix, une autorisation supplémentaire « fenêtres contextuelles en arrière-plan » peut être exigée.
+   - Les liens cliquables entre termes ne sont pas repris dans la bulle (ils restent dans DicMed).

@@ -1,0 +1,43 @@
+DICMED — ÉTAPE 2 : RECHERCHE DEPUIS LES AUTRES APPLICATIONS
+===========================================================
+
+CE QUI CHANGE (ajouts seulement)
+  - Un nouvel écran invisible « ProcessTextActivity » reçoit le mot sélectionné dans une autre application
+    (menu de sélection de texte, ou Partager > texte) et ouvre DicMed sur  .../DicMed/?q=mot
+  - Le site lit « ?q=mot », remplit la recherche et, si un seul terme correspond exactement, ouvre sa fiche.
+  - Le service worker passe en version v8 (et n'enregistre pas une copie de page par mot recherché).
+  - Rien d'autre n'est modifié : applicationId, LauncherActivity, DelegationService, rappels du cycle, Supabase, favoris.
+
+1) PROJET ANDROID (Android Studio)
+   a) AJOUTER (nouveau fichier) :
+        android/ProcessTextActivity.java  ->  app/src/main/java/io/github/ericsobe01526491_png/twa/ProcessTextActivity.java
+   b) REMPLACER (garde une copie de l'ancien) :
+        android/AndroidManifest.xml       ->  app/src/main/AndroidManifest.xml
+      Ce manifeste est celui du zip (avec les rappels du cycle) + le seul bloc ajouté « ProcessTextActivity ».
+      N'utilise PAS l'ancien AndroidManifest.xml envoyé seul : il n'a pas les rappels.
+   c) app/build.gradle : augmenter versionCode d'une unité. Ne PAS toucher applicationId.
+   d) Signer avec la MÊME clé que la version actuelle.
+
+2) SITE (GitHub) : déposer à la racine du dépôt, en remplaçant les anciens :
+        site/app.js
+        site/sw.js
+
+3) À VÉRIFIER AVANT DE COMPILER
+   Ouvre LauncherActivity.java : il doit être le fichier standard de PWABuilder. Si tu vois une méthode
+   getLaunchingUrl() modifiée, envoie-moi le fichier : ma transmission du mot en dépend.
+
+4) TESTS (Samsung Galaxy A51, Android 13)
+   [ ] DicMed s'ouvre normalement ; recherche, calculateurs, cycle, fiche de température : comme avant.
+   [ ] Dans un navigateur : sélectionner un mot > menu « ⋮ » / « Plus » > « Chercher dans DicMed ». (Sur Samsung, l'action est souvent cachée sous « ⋮ ».)
+   [ ] Dans un PDF : même chose. Le mot arrive dans la barre de recherche de DicMed.
+   [ ] Mot exact (ex. « paludisme ») : la fiche s'ouvre directement. Mot approché ou inconnu : liste de résultats ou message « Aucun terme trouvé ».
+   [ ] Partager un texte depuis une autre application > DicMed.
+   [ ] Mode avion : refaire le test avec un mot : la recherche fonctionne (après une première ouverture en ligne de la nouvelle version).
+   [ ] Bouton Retour : revient à l'application d'origine.
+
+5) RETOUR ARRIÈRE
+   Remettre l'ancien AndroidManifest.xml, supprimer ProcessTextActivity.java, remettre les anciens app.js et sw.js.
+
+LIMITES CONNUES (traitées à l'étape 3)
+   - Ici DicMed s'ouvre en plein écran : la bulle flottante n'existe pas encore.
+   - Code non compilé ni testé sur téléphone par moi.

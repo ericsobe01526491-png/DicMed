@@ -308,6 +308,19 @@ charger()
     if (typeof afficherReflexes === "function") afficherReflexes();
     const id = location.hash.slice(1);
     if (byId.has(id)) openFiche(id);
+    // Recherche reçue d'une autre application (adresse ...?q=mot) : on remplit la recherche ;
+    // si un seul terme correspond exactement (nom ou synonyme), sa fiche s'ouvre directement.
+    try {
+      const p = new URLSearchParams(location.search), mot = (p.get("q") || "").trim().slice(0, 100);
+      if (mot) {
+        p.delete("q");
+        history.replaceState(null, "", location.pathname + (p.toString() ? "?" + p : "") + location.hash);
+        query = mot; letter = ""; shown = PAGE;
+        $("#q").value = mot; render();
+        const n = norm(mot), exact = fiches.filter(f => f.n.name === n || f.n.syn.includes(n));
+        if (exact.length === 1) openFiche(exact[0].id);
+      }
+    } catch (e) { console.error(e); }
   })
   .catch(err => {
     console.error(err);

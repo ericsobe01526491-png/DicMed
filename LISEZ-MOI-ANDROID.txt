@@ -1,0 +1,61 @@
+DICMED — RAPPELS LOCAUX DU SUIVI DU CYCLE (application Android / TWA)
+=======================================================================
+
+CE QUI CHANGE
+  Ajouts seulement. L'identifiant (io.github.ericsobe01526491_png.twa), LauncherActivity, DelegationService,
+  Application, les filtres de liens et toutes les métadonnées TWA ne sont pas modifiés.
+  Le manifeste original n'a perdu aucune ligne : il a seulement reçu
+    - 2 permissions : POST_NOTIFICATIONS (Android 13+), RECEIVE_BOOT_COMPLETED ;
+    - 2 attributs sur <application> : fullBackupContent et dataExtractionRules (exclusion des rappels des sauvegardes) ;
+    - 2 récepteurs (ReminderReceiver, BootReceiver) et 1 activité transparente (ScheduleActivity, lien dicmed://sync).
+
+1) PROJET ANDROID (Android Studio) — copier à l'identique, au même emplacement
+   app/src/main/AndroidManifest.xml                      (REMPLACE l'ancien ; garde une copie de l'ancien)
+   app/src/main/java/io/github/ericsobe01526491_png/twa/ReminderScheduler.java
+   app/src/main/java/io/github/ericsobe01526491_png/twa/ReminderReceiver.java
+   app/src/main/java/io/github/ericsobe01526491_png/twa/BootReceiver.java
+   app/src/main/java/io/github/ericsobe01526491_png/twa/ScheduleActivity.java
+   app/src/main/res/drawable/ic_stat_dicmed.xml
+   app/src/main/res/xml/backup_rules.xml
+   app/src/main/res/xml/data_extraction_rules.xml
+   - Dans app/build.gradle : augmenter versionCode d'une unité (obligatoire pour une mise à jour). Ne PAS toucher applicationId.
+   - Aucune nouvelle dépendance : le code n'utilise que les classes Android de base.
+   - Signer avec la MÊME clé que la version actuelle, sinon la mise à jour sera refusée.
+   - Si un fichier res/xml/ de même nom existe déjà dans ton projet, fusionne au lieu d'écraser.
+
+2) SITE — déposer cycle.js (nouvelle version) avec les autres fichiers déjà fournis (index.html, decoder.js, sw.js).
+
+3) COMMENT ÇA MARCHE
+   Le site calcule les dates de rappel (heure et jours à l'avance choisis dans Paramètres) et les envoie à l'application
+   par un lien dicmed://sync (uniquement des instants, rien d'autre). ScheduleActivity les enregistre, arme UNE alarme
+   (la plus proche) puis se ferme. À chaque rappel, ReminderReceiver affiche la notification et arme la suivante.
+   Après redémarrage ou mise à jour, BootReceiver réarme depuis les préférences privées. Un rappel manqué de moins
+   de 12 h est affiché une fois ; plus ancien, il est ignoré. Alarmes non exactes : l'heure peut glisser de quelques minutes.
+   Texte fixe : « DicMed : votre calendrier de suivi est à consulter. » Écran verrouillé : « Nouveau rappel » seulement.
+
+4) LIMITES CONNUES
+   - La synchronisation part d'un geste dans l'application (activer, régler, enregistrer des règles, bouton
+     « Synchroniser »). Elle peut faire clignoter l'écran une fraction de seconde. Les rappels sont programmés ~6 cycles à l'avance.
+   - Pour un rappel dépendant d'une saisie (ex. nouvelles règles), ouvrir DicMed et enregistrer suffit à reprogrammer.
+   - Le rappel quotidien du journal est envoyé même si le journal du jour est déjà rempli.
+   - N'importe quelle page web pourrait en théorie envoyer un lien dicmed://sync : la charge utile est bornée
+     (400 dates, 400 jours) et le texte de la notification est fixe ; l'utilisatrice peut aussi couper le canal
+     « Rappels de suivi » dans les réglages Android.
+   - Téléphones à économie de batterie agressive (Xiaomi, Tecno, Infinix, etc.) : autoriser DicMed « sans restriction ».
+   - Code NON compilé ni testé sur téléphone par moi : à valider avec la liste ci-dessous.
+
+5) TESTS À FAIRE SUR UN VRAI TÉLÉPHONE
+   [ ] L'application se compile et s'ouvre normalement (le site DicMed s'affiche comme avant).
+   [ ] Android 13+ : Paramètres > « Activer les rappels » affiche la demande d'autorisation de notification.
+   [ ] Après acceptation, le bouton « Synchroniser les rappels maintenant » met à jour « Dernière synchronisation ».
+   [ ] Test rapide : régler l'heure des rappels 2 minutes plus tard, activer « rappel quotidien du journal », fermer l'application :
+       la notification arrive à l'heure (± quelques minutes).
+   [ ] Toucher la notification ouvre DicMed sur « Suivi du cycle ».
+   [ ] Redémarrer le téléphone avec un rappel programmé le lendemain : il arrive quand même.
+   [ ] Refuser l'autorisation : aucune notification, aucun plantage.
+   [ ] Désactiver les rappels (ou « Tout supprimer ») : plus aucune notification.
+   [ ] Écran verrouillé : seul « Nouveau rappel » est visible.
+   [ ] Les autres fonctions de DicMed (recherche, calculateurs, fiche de température) fonctionnent comme avant.
+
+6) RETOUR ARRIÈRE
+   Remettre l'ancien AndroidManifest.xml et supprimer les 4 classes Java et les 3 fichiers res ajoutés.

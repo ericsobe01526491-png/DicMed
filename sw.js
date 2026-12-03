@@ -1,7 +1,7 @@
 "use strict";
 // Service worker DicMed : permet d'utiliser le dictionnaire sans connexion.
 // Stratégie : le RÉSEAU D'ABORD (toujours la dernière version quand on est en ligne), le cache seulement hors connexion.
-const CACHE = "dicmed-v7";
+const CACHE = "dicmed-v8";
 const FICHIERS = ["./", "index.html", "style.css", "app.js", "decoder.js", "bio.js", "calculateurs.js", "calculateurs-lot2.js", "fiche-temperature.js", "cycle.js", "pwa.js", "manifest.webmanifest",
                   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "data/termes.json", "data/bio.json"];
 
@@ -29,7 +29,10 @@ self.addEventListener("fetch", e => {
   e.respondWith(
     fetch(new Request(r.url, {cache: "no-cache", credentials: "same-origin"}))
       .then(rep => {
-        if (rep.ok) { const copie = rep.clone(); caches.open(CACHE).then(c => c.put(r.url, copie)); }
+        if (rep.ok) {
+        // Une recherche venue d'une autre application (?q=mot) ne crée pas d'entrée de cache en plus
+        const cle = u.searchParams.has("q") ? u.origin + u.pathname : r.url;
+        const copie = rep.clone(); caches.open(CACHE).then(c => c.put(cle, copie)); }
         return rep;
       })
       .catch(() => caches.open(CACHE).then(c => c.match(r.url, {ignoreSearch: true}).then(x => x || (r.mode === "navigate" ? c.match("index.html", {ignoreSearch: true}) : undefined))))
