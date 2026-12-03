@@ -1,0 +1,43 @@
+DICMED — IMPORT DES NOUVEAUX MOTS (fichier « Je commence.docx »)
+================================================================
+
+RÉSULTAT
+  - 255 nouvelles fiches ajoutées au dictionnaire : 166 médicaments et 89 bactéries.
+  - Le dictionnaire passe de 2 380 à 2635 fiches. Les 2 380 fiches existantes ne sont pas modifiées.
+  - Aucune nouvelle rubrique (catégorie) : toutes les fiches sont dans la rubrique existante « Biologie ».
+    Elles se distinguent par la ligne « Pharmacologie » (médicaments) ou « Microbiologie » (bactéries) affichée à côté du nom.
+  - Le fichier Word était un export de conversation : les phrases de discussion (« Je poursuis… », « Lot 2… », titres de lots) ont été retirées.
+  - 87 fiches existaient en plusieurs versions dans le fichier (reprises du chat) : la version la plus complète a été gardée, aucun doublon dans le dictionnaire.
+  - Les 3 tableaux d'interactions médicamenteuses ont été convertis en lignes « Médicament : risque ».
+  - Les résidus de liens (dailymed…, medicines.org.uk…) collés dans le texte ont été supprimés.
+  - Chaque fiche est marquée « non relue » dans les données. Les rubriques de chaque fiche sont celles du fichier Word (jusqu'à 21 pour les médicaments,
+    11 pour les bactéries) ; 27 intitulés ont été ajoutés pour leur affichage (Posologie, Mécanisme d'action, Réservoir…).
+
+À VÉRIFIER AVANT DE PUBLIER
+  - Ces fiches viennent d'un texte généré dans une conversation avec une IA. Les posologies, contre-indications et interactions doivent être relues
+    par une personne qualifiée avant usage clinique.
+  - Quelques bactéries n'ont pas de rubrique « Termes associés » (absente du fichier d'origine) : 9 fiches ont 9 rubriques au lieu de 10.
+  - La rubrique « Biologie » compte maintenant 325 fiches au lieu de 70 (médicaments et bactéries comprises).
+
+FICHIERS À PLACER
+  SITE (GitHub, à la racine du dépôt) — REMPLACER :
+      site/data/termes.json   -> data/termes.json      (4,5 Mo)
+      site/app.js             -> app.js                (affichage des rubriques dans l'ordre du fichier + 27 intitulés)
+      site/sw.js              -> sw.js                 (version v10 : indispensable pour que le téléphone recharge le dictionnaire)
+  ANDROID (Android Studio) — REMPLACER dans app/src/main/assets/bulle/ :
+      android/assets/bulle/termes.json
+      android/assets/bulle/bulle.html
+      puis augmenter versionCode d'une unité et recompiler l'APK (la bulle lit sa propre copie du dictionnaire).
+  Les autres fichiers (étapes 2, 3, 4) ne changent pas.
+
+TESTS
+  [ ] Dictionnaire > Biologie : « Paracétamol », « Rifampicine », « Staphylococcus aureus » s'affichent avec leurs rubriques.
+  [ ] Une ancienne fiche (ex. « Abcès anal ») s'affiche comme avant.
+  [ ] Sélectionner « paracétamol » dans un PDF : la bulle affiche la définition, « Développer » montre les rubriques.
+  [ ] Mode avion : les nouvelles fiches restent consultables (après une première ouverture en ligne).
+
+MÉDICAMENTS AJOUTÉS (166)
+Paracétamol, Acide acétylsalicylique, Tramadol, Morphine, Codéine, Fentanyl, Buprénorphine, Nalbuphine, Naloxone, Prégabaline, Ibuprofène, Diclofénac, Naproxène, Kétoprofène, Indométacine, Méloxicam, Célécoxib, Piroxicam, Kétorolac, Étoricoxib, Amoxicilline, Amoxicilline + acide clavulanique, Ampicilline, Benzylpénicilline (pénicilline G), Phénoxyméthylpénicilline (pénicilline V), Céfalexine, Céfuroxime, Ceftriaxone, Céfotaxime, Céfixime, Céfépime, Ceftazidime, Céfazoline, Céfadroxil, Cefpodoxime, Azithromycine, Clarithromycine, Érythromycine, Doxycycline, Tétracycline, Minocycline, Tigécycline, Gentamicine, Amikacine, Tobramycine, Streptomycine, Clindamycine, Lincomycine, Chloramphénicol, Métronidazole, Triméthoprime, Sulfaméthoxazole + triméthoprime (cotrimoxazole), Nitrofurantoïne, Fosfomycine, Ciprofloxacine, Lévofloxacine, Moxifloxacine, Ofloxacine, Rifampicine, Isoniazide, Pyrazinamide, Éthambutol, Éthionamide, Cyclosérine, Bédaquiline, Delamanid, Clofazimine, Linézolide, Prétomanid, Rifabutine, Chloroquine, Hydroxychloroquine, Quinine, Artésunate, Artéméther + luméfantrine, Dihydroartémisinine + pipéraquine, Méfloquine, Primaquine, Atovaquone + proguanil, Sulfadoxine + pyriméthamine, Rifapentine, Acide para-aminosalicylique (PAS), Imipénème + cilastatine, Méropénème, Capréomycine, Lamivudine, Névirapine, Dolutégravir, Raltégravir, Bictégravir, Elvitégravir, Cabotégravir, Darunavir, Atazanavir, Lopinavir + ritonavir, Ritonavir, Fosamprenavir, Abacavir, Emtricitabine, Ténofovir disoproxil, Ténofovir alafénamide, Zidovudine, Éfavirenz, Rilpivirine, Doravirine, Étravirine, Cobicistat, Saquinavir, Indinavir, Nelfinavir, Tipranavir, Maraviroc, Enfuvirtide, Ibalizumab, Fostemsavir, Lenacapavir, Entecavir, Adefovir dipivoxil, Telbivudine, Sofosbuvir, Ledipasvir, Velpatasvir, Daclatasvir, Glecaprévir + pibrentasvir, Elbasvir + grazoprévir, Ribavirine, Albendazole, Mebendazole, Ivermectine, Praziquantel, Pyrantel, Lévamisole, Niclosamide, Triclabendazole, Diéthylcarbamazine, Tinidazole, Nitazoxanide, Benznidazole, Nifurtimox, Fexinidazole, Pentamidine, Éflornithine, Suramine, Melarsoprol, Miltéfosine, Stibogluconate de sodium, Fluconazole, Itraconazole, Voriconazole, Posaconazole, Isavuconazole, Amphotéricine B, Nystatine, Terbinafine, Griséofulvine, Caspofungine, Micafungine, Anidulafungine, Flucytosine, Ciclopirox, Clotrimazole, Miconazole, Éconazole, Amorolfine, Buténafine, Kétoconazole
+
+BACTÉRIES AJOUTÉES (89)
+Staphylococcus aureus, Staphylococcus epidermidis, Mycobacterium tuberculosis, Mycobacterium leprae, Streptococcus agalactiae, Staphylococcus saprophyticus, Fusobacterium necrophorum, Haemophilus ducreyi, Pasteurella multocida, Salmonella enterica, Streptococcus pneumoniae, Escherichia coli (E. coli), Enterococcus faecalis, Enterococcus faecium, Streptococcus pyogenes, Staphylococcus epidermidis résistant à la méthicilline (SERM), Staphylococcus aureus résistant à la méthicilline (SARM), Corynebacterium diphtheriae, Clostridium tetani, Clostridium botulinum, Mycobacterium avium, Mycobacterium kansasii, Mycobacterium ulcerans, Mycobacterium bovis, Mycobacterium africanum, Bordetella pertussis, Legionella pneumophila, Haemophilus influenzae, Bordetella parapertussis, Brucella melitensis, Francisella tularensis, Yersinia pestis, Yersinia enterocolitica, Vibrio cholerae, Vibrio parahaemolyticus, Campylobacter jejuni, Helicobacter pylori, Salmonella enterica sérovar Typhi, Shigella dysenteriae, Salmonella enterica sérovar Enteritidis, Escherichia coli entérotoxinogène (ETEC), Escherichia coli entérohémorragique (EHEC), Escherichia coli entéropathogène (EPEC), Escherichia coli entéro-invasif (EIEC), Klebsiella pneumoniae, Proteus mirabilis, Enterobacter cloacae complex, Serratia marcescens, Acinetobacter baumannii, Pseudomonas aeruginosa, Stenotrophomonas maltophilia, Complexe Burkholderia cepacia, Burkholderia pseudomallei, Burkholderia mallei, Neisseria gonorrhoeae, Neisseria meningitidis, Moraxella catarrhalis, Chlamydia trachomatis, Chlamydia pneumoniae, Mycoplasma pneumoniae, Mycoplasma genitalium, Ureaplasma urealyticum, Treponema pallidum, Leptospira interrogans, Borrelia burgdorferi sensu lato, Borrelia recurrentis, Rickettsia prowazekii, Rickettsia rickettsii, Coxiella burnetii, Anaplasma phagocytophilum, Ehrlichia chaffeensis, Orientia tsutsugamushi, Bartonella quintana, Bartonella bacilliformis, Bartonella henselae, Gardnerella vaginalis, Mobiluncus spp, Bacteroides fragilis, Clostridioides difficile, Clostridium perfringens, Clostridium septicum, Clostridium sordellii, Listeria monocytogenes, Bacillus anthracis, Bacillus cereus, Bacillus subtilis, Cutibacterium acnes, Actinomyces israelii, Nocardia asteroides complex
