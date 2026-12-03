@@ -34,6 +34,13 @@ const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").rep
 const P = new URLSearchParams(location.search);
 document.documentElement.dataset.theme = P.get("theme") === "dark" ? "dark" : "light";
 document.documentElement.style.fontSize = Math.min(150, Math.max(80, parseInt(P.get("fs"), 10) || 100)) + "%";
+if (/^#[0-9a-f]{6}$/i.test(P.get("c") || "")) document.documentElement.style.setProperty("--brand", P.get("c"));
+// Appelée par l'application quand un réglage change (thème, taille du texte, couleur)
+window.reglages = function (sombre, fs, brand) {
+  document.documentElement.dataset.theme = sombre ? "dark" : "light";
+  document.documentElement.style.fontSize = Math.min(150, Math.max(80, parseInt(fs, 10) || 100)) + "%";
+  if (/^#[0-9a-f]{6}$/i.test(brand || "")) document.documentElement.style.setProperty("--brand", brand);
+};
 
 // Création d'éléments : tout le texte passe par textContent (aucun HTML injecté)
 function h(tag, attrs, ...kids) {

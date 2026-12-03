@@ -70,12 +70,34 @@ public class BubbleService extends Service {
     private TextView boutonDev;
     private boolean etendu, reduit, panneauAffiche, pastilleAffichee, pageChargee, sombre;
     private String motEnAttente;
+    private LinearLayout entete;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private SharedPreferences.OnSharedPreferenceChangeListener ecouteur;
+    private final Runnable rappliquer = new Runnable() {
+        @Override public void run() { appliquerPrefs(); }
+    };
+    private final Runnable autoFermeture = new Runnable() {
+        @Override public void run() {
+            if (prefs.getBoolean("bulle_persistante", false)) reduire(); else stopSelf();
+        }
+    };
 
     @Override
     public void onCreate() {
         super.onCreate();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        // Les réglages modifiés dans la rubrique Paramètres de DicMed s'appliquent immédiatement à la bulle ouverte
+        ecouteur = new SharedPreferences.OnSharedPreferenceChangeListener() {
+            @Override
+            public void onSharedPreferenceChanged(SharedPreferences sp, String cle) {
+                boolean position = "bulle_x".equals(cle) || "bulle_y".equals(cle) || "pastille_x".equals(cle) || "pastille_y".equals(cle);
+                if (position && sp.contains(cle)) return; // simple mémorisation d'un déplacement
+                handler.removeCallbacks(rappliquer);
+                handler.postDelayed(rappliquer, 150);
+            }
+        };
+        prefs.registerOnSharedPreferenceChangeListener(ecouteur);
     }
 
     @Override
@@ -97,9 +119,15 @@ public class BubbleService extends Service {
             return START_NOT_STICKY;
         }
         try {
-            creerSiBesoin();
-            if (reduit) restaurer();
+            // Comportement choisi dans Paramètres > Bulle DicMed > « Après une recherche »
+            String apres = prefs.getString("bulle_apres", "simple");
+            boolean pastilleSeule = "pastille".equals(apres);
+            creerSiBesoin(!pastilleSeule);
+            definirEtendu("complet".equals(apres));
+            if (pastilleSeule) { if (!reduit) reduire(); }
+            else if (reduit) restaurer();
             envoyer(mot);
+            armerAutoFermeture();
         } catch (Exception e) {
             // Jamais de fermeture brutale : on bascule sur DicMed en plein écran
             Toast.makeText(this, "La bulle n'a pas pu s'afficher", Toast.LENGTH_SHORT).show();
@@ -147,6 +175,19 @@ public class BubbleService extends Service {
         }
     }
 
+    private int couleurTexteMarque() {
+        if (!sombre) return couleurMarque();
+        try {
+            return Color.parseColor(prefs.getString("bulle_couleur_sombre", "#4fd3d9"));
+        } catch (Exception e) {
+            return 0xFF4FD3D9;
+        }
+    }
+
+    private static String hex(int couleur) {
+        return String.format("#%06X", 0xFFFFFF & couleur);
+    }
+
     private int couleurFond() {
         int pc = Math.max(40, Math.min(100, prefs.getInt("bulle_opacite", 94)));
         int a = pc * 255 / 100;
@@ -159,9 +200,9 @@ public class BubbleService extends Service {
 
     // ------------------------------------------------------------------ construction de la fenêtre
     @SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
-    private void creerSiBesoin() {
+    private void creerSiBesoin(boolean afficherPanneau) {
         if (panneau != null) {
-            if (!reduit && !panneauAffiche) ajouterPanneau();
+            if (!reduit && !panneauAffiche && afficherPanneau) ajouterPanneau();
             return;
         }
         sombre = estSombre();
@@ -176,7 +217,7 @@ public class BubbleService extends Service {
         panneau.setClipToOutline(true);
 
         // En-tête : logo, nom, réduire, fermer (sert aussi de poignée pour déplacer la bulle)
-        LinearLayout entete = new LinearLayout(this);
+        entete = new LinearLayout(this);
         entete.setOrientation(LinearLayout.HORIZONTAL);
         entete.setGravity(Gravity.CENTER_VERTICAL);
         entete.setBackgroundColor(marque);
@@ -198,7 +239,10 @@ public class BubbleService extends Service {
         });
         TextView btnFermer = boutonEntete("✕", "Fermer la bulle");
         btnFermer.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { stopSelf(); }
+            @Override public void onClick(View v) {
+                // Bulle persistante : la croix réduit en pastille ; sinon elle ferme la bulle
+                if (prefs.getBoolean("bulle_persistante", false)) reduire(); else stopSelf();
+            }
         });
         entete.addView(btnReduire);
         entete.addView(btnFermer);
@@ -234,12 +278,15 @@ public class BubbleService extends Service {
                 }
             }
         });
+        web.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent e) { armerAutoFermeture(); return false; }
+        });
         panneau.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // Pied : bouton Développer / Réduire la fiche
         boutonDev = new TextView(this);
         boutonDev.setText("Développer");
-        boutonDev.setTextColor(sombre ? 0xFF4FD3D9 : marque);
+        boutonDev.setTextColor(couleurTexteMarque());
         boutonDev.setTextSize(15);
         boutonDev.setTypeface(boutonDev.getTypeface(), android.graphics.Typeface.BOLD);
         boutonDev.setGravity(Gravity.CENTER);
@@ -277,9 +324,10 @@ public class BubbleService extends Service {
             @Override public void run() { restaurer(); }
         });
 
-        ajouterPanneau();
+        if (afficherPanneau) ajouterPanneau();
         String page = "https://" + HOTE + "/bulle/bulle.html?theme=" + (sombre ? "dark" : "light")
-                + "&fs=" + prefs.getInt("bulle_texte", 100);
+                + "&fs=" + prefs.getInt("bulle_texte", 100)
+                + "&c=" + android.net.Uri.encode(hex(couleurTexteMarque()));
         web.loadUrl(page);
     }
 
@@ -331,6 +379,7 @@ public class BubbleService extends Service {
             public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        armerAutoFermeture();
                         x0 = lp.x; y0 = lp.y;
                         departX = e.getRawX(); departY = e.getRawY();
                         deplace = false;
@@ -387,14 +436,54 @@ public class BubbleService extends Service {
         reduit = false;
         appliquerTaille(false);
         ajouterPanneau();
+        armerAutoFermeture();
     }
 
     private void basculerDeveloppe() {
-        etendu = !etendu;
+        definirEtendu(!etendu);
+        armerAutoFermeture();
+    }
+
+    /** Passe la bulle en mode compact (définition simplifiée) ou développé (fiche complète). */
+    private void definirEtendu(boolean valeur) {
+        if (panneau == null || etendu == valeur) return;
+        etendu = valeur;
         boutonDev.setText(etendu ? "Réduire la fiche" : "Développer");
         if (pageChargee) web.evaluateJavascript("mode(" + etendu + ")", null);
         appliquerTaille(false);
-        try { wm.updateViewLayout(panneau, lpPanneau); } catch (Exception ignore) { }
+        if (panneauAffiche) {
+            try { wm.updateViewLayout(panneau, lpPanneau); } catch (Exception ignore) { }
+        }
+    }
+
+    /** Si « Garder la bulle ouverte » est désactivé : fermeture (ou réduction) après 20 s sans interaction. */
+    private void armerAutoFermeture() {
+        handler.removeCallbacks(autoFermeture);
+        if (!prefs.getBoolean("bulle_garder", true)) handler.postDelayed(autoFermeture, 20000);
+    }
+
+    /** Relit les réglages (couleur, transparence, thème, taille du texte, position) et les applique à la bulle ouverte. */
+    private void appliquerPrefs() {
+        if (!prefs.getBoolean("bulle_active", true)) { stopSelf(); return; }
+        if (panneau == null) return;
+        try {
+            sombre = estSombre();
+            ((GradientDrawable) panneau.getBackground()).setColor(couleurFond());
+            entete.setBackgroundColor(couleurMarque());
+            boutonDev.setTextColor(couleurTexteMarque());
+            if (pageChargee) {
+                web.evaluateJavascript("reglages(" + sombre + "," + prefs.getInt("bulle_texte", 100) + ",'" + hex(couleurTexteMarque()) + "')", null);
+            }
+            if (!prefs.contains("pastille_x")) {
+                DisplayMetrics dm = getResources().getDisplayMetrics();
+                lpPastille.x = dm.widthPixels - dp(56) - dp(8);
+                lpPastille.y = dm.heightPixels / 3;
+            }
+            appliquerTaille(!prefs.contains("bulle_x"));
+            if (panneauAffiche) wm.updateViewLayout(panneau, lpPanneau);
+            if (pastilleAffichee) { borner(lpPastille); wm.updateViewLayout(pastille, lpPastille); }
+            armerAutoFermeture();
+        } catch (Exception ignore) { }
     }
 
     @Override
@@ -455,6 +544,9 @@ public class BubbleService extends Service {
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacks(rappliquer);
+        handler.removeCallbacks(autoFermeture);
+        if (prefs != null && ecouteur != null) prefs.unregisterOnSharedPreferenceChangeListener(ecouteur);
         retirerPanneau();
         if (pastilleAffichee) {
             try { wm.removeView(pastille); } catch (Exception ignore) { }

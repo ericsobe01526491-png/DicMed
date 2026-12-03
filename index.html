@@ -12,7 +12,8 @@
 <meta name="apple-mobile-web-app-title" content="DicMed">
 <meta name="description" content="DicMed : dictionnaire médical en ligne. Cherchez un terme, comprenez-le.">
 <title>DicMed — Le langage médical, simplement</title>
-<link rel="stylesheet" href="style.css?v=20261112a">
+<script>try{var a=(JSON.parse(localStorage.getItem("dicmed_params")||"{}")||{}).nuance;if(a&&/^[a-z]+$/.test(a)&&a!=="original")document.documentElement.setAttribute("data-accent",a)}catch(e){}</script>
+<link rel="stylesheet" href="style.css?v=20261203a">
 </head>
 <body>
 <header class="top"><div class="wrap bar">
@@ -95,6 +96,13 @@
   <div id="reflexe-liste"></div>
   <p class="note"><strong>Information importante.</strong> Ces fiches sont éducatives. Elles ne permettent pas d’établir un diagnostic et ne remplacent pas l’avis d’un professionnel de santé.</p>
 </section>
+<section id="vue-params" hidden>
+  <div class="hero">
+    <h1>Paramètres</h1>
+    <p>Personnalisez DicMed : recherche depuis les autres applications, bulle flottante et apparence. Vos réglages restent sur votre appareil.</p>
+  </div>
+  <div id="params-zone"></div>
+</section>
 </main>
 <footer><div class="wrap"><span id="pied-admin">DicMed</span> — dictionnaire médical. Vérifiez toujours les informations auprès de sources médicales fiables.<br><small id="ver" class="stat"></small></div></footer>
 
@@ -106,6 +114,7 @@
     <a href="#bio" id="n-bio" aria-label="Bio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg><span>Bio</span></a>
     <a href="#cycle" id="n-cycle" aria-label="Suivi du cycle menstruel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><span>Suivi du cycle</span></a>
     <a href="#reflexe" id="n-reflexe" aria-label="Réflexe naturel"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Réflexe naturel</span></a>
+    <a href="#params" id="n-params" aria-label="Paramètres"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>Paramètres</span></a>
   </nav>
   <button id="dial-btn" class="dial-btn" type="button" aria-expanded="false" aria-controls="dial-liste" aria-label="Ouvrir le menu des rubriques"><span class="plus" aria-hidden="true">+</span></button>
 </div>
@@ -168,6 +177,7 @@
 <script src="fiche-temperature.js?v=20261128a"></script>
 <script src="calculateurs.js?v=20261127a"></script>
 <script src="cycle.js?v=20261129a"></script>
+<script src="parametres.js?v=20261203a"></script>
 <script src="pwa.js?v=20261112a"></script>
 </body>
 </html>

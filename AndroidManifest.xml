@@ -257,5 +257,19 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- AJOUT (étape 4 : réglages envoyés par la rubrique Paramètres du site, lien dicmed://reglages) -->
+        <activity android:name=".ReglagesActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dicmed" android:host="reglages" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

@@ -1,8 +1,8 @@
 "use strict";
 // Service worker DicMed : permet d'utiliser le dictionnaire sans connexion.
 // Stratégie : le RÉSEAU D'ABORD (toujours la dernière version quand on est en ligne), le cache seulement hors connexion.
-const CACHE = "dicmed-v8";
-const FICHIERS = ["./", "index.html", "style.css", "app.js", "decoder.js", "bio.js", "calculateurs.js", "calculateurs-lot2.js", "fiche-temperature.js", "cycle.js", "pwa.js", "manifest.webmanifest",
+const CACHE = "dicmed-v9";
+const FICHIERS = ["./", "index.html", "style.css", "app.js", "decoder.js", "bio.js", "calculateurs.js", "calculateurs-lot2.js", "fiche-temperature.js", "cycle.js", "parametres.js", "pwa.js", "manifest.webmanifest",
                   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "data/termes.json", "data/bio.json"];
 
 self.addEventListener("install", e => e.waitUntil(

@@ -263,7 +263,7 @@ function listerRacines() {
 listerRacines();
 
 // ---------------------------------------------------------------- navigation Dictionnaire / Décoder / Bio
-const VUES = {dico: ["#vue-dico", "#n-dico"], decoder: ["#vue-decoder", "#n-dec"], calc: ["#vue-calc", "#n-calc"], bio: ["#vue-bio", "#n-bio"], reflexe: ["#vue-reflexe", "#n-reflexe"], cycle: ["#vue-cycle", "#n-cycle"]};
+const VUES = {dico: ["#vue-dico", "#n-dico"], decoder: ["#vue-decoder", "#n-dec"], calc: ["#vue-calc", "#n-calc"], bio: ["#vue-bio", "#n-bio"], reflexe: ["#vue-reflexe", "#n-reflexe"], cycle: ["#vue-cycle", "#n-cycle"], params: ["#vue-params", "#n-params"]};
 let vueCourante = "dico";
 function vue(nom) {
   vueCourante = nom;
@@ -274,7 +274,7 @@ function vue(nom) {
   }
   document.body.classList.toggle("reflexe", nom === "reflexe");      // fond orange dans la rubrique Réflexe naturel
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = nom === "reflexe" ? "#8a3b00" : "#075e65";
+  if (meta) meta.content = nom === "reflexe" ? "#8a3b00" : (getComputedStyle(document.documentElement).getPropertyValue("--g2").trim() || "#075e65");
 }
 for (const [k, [, n]] of Object.entries(VUES)) {
   const el = $(n);
