@@ -1,0 +1,39 @@
+DICMED — IMPORT DU FICHIER « fichiers.docx »
+==========================================
+
+RÉSULTAT
+  - 180 fiches « Pourquoi mon corps fait-il ça ? » ajoutées dans la rubrique « Réflexes naturels ».
+  - 170 fiches de signes et symptômes ajoutées dans le dictionnaire, rubrique existante « Jargon médical ».
+  - Le dictionnaire passe de 2 635 à 2985 fiches. Aucune nouvelle rubrique (catégorie) créée. Les fiches existantes ne sont pas modifiées.
+  - Réflexes naturels : le titre de chaque fiche est la question (ex. « Pourquoi avons-nous le hoquet ? »). Le nom du phénomène (« Hoquet »,
+    « Bâillement »…) est ajouté comme synonyme quand il a pu être déterminé, donc la recherche « hoquet » trouve la fiche. Le thème de chaque lot
+    (« Les réactions générales du corps », « La digestion, les yeux et le système nerveux »…) est repris dans le champ « groupe ».
+  - Signes et symptômes : 250 fiches dans le fichier. 170 sont nouvelles. 72 existaient déjà dans « Jargon médical » (Asthénie, Dyspnée, Vertige, Hoquet…) :
+    elles ont été REMPLACÉES par les versions complètes du fichier, en gardant le même identifiant (les favoris sont conservés) et les anciens synonymes.
+    Les anciennes versions sont sauvegardées dans « anciennes-fiches-remplacees.json » au cas où.
+  - 5 fiches du fichier portent le même nom que de vraies maladies déjà très complètes (Hypertension artérielle, Hypotension artérielle, Arythmie cardiaque,
+    Constipation, Fracture pathologique) : je ne les ai PAS remplacées, pour ne pas perdre leurs rubriques de maladie. Dis-moi si tu veux quand même les remplacer.
+  - 3 fiches étaient en double dans le fichier : version la plus complète gardée.
+  - Les phrases de conversation, bannières de lots et résidus de liens ont été retirés. Les fiches sont marquées « non relues ».
+  - 12 intitulés de rubriques ont été ajoutés pour l'affichage (Manifestations cliniques, Organes impliqués, Que faire ?, etc.).
+
+À VÉRIFIER
+  - Ces textes viennent d'un assistant IA : les faire relire par une personne qualifiée avant de les présenter comme fiables.
+  - Les fiches de signes et de symptômes sont rangées dans « Jargon médical » : cette rubrique passe de 400 à 570 fiches.
+
+FICHIERS À PLACER (ces fichiers contiennent aussi l'import précédent : médicaments et bactéries)
+  SITE (GitHub, à la racine du dépôt) — REMPLACER :
+      site/data/termes.json   -> data/termes.json     (5,5 Mo)
+      site/app.js             -> app.js
+      site/sw.js              -> sw.js                (version v12 : indispensable pour que le téléphone recharge le dictionnaire)
+  ANDROID — REMPLACER dans app/src/main/assets/bulle/ :
+      android/assets/bulle/termes.json
+      android/assets/bulle/bulle.html
+      puis versionCode +1 et recompiler l'APK.
+
+TESTS
+  [ ] Réflexes naturels : « Pourquoi bâillons-nous ? » s'affiche ; chercher « hoquet » ou « bâillement » le trouve.
+  [ ] Jargon médical : « Fièvre », « Céphalée », « Claudication » s'affichent avec leurs rubriques.
+  [ ] Les fiches déjà existantes (Dyspnée, Vertige, Abcès anal…) s'affichent comme avant.
+  [ ] Sélectionner « fièvre » dans un PDF : la bulle affiche la définition.
+  [ ] Mode avion : les nouvelles fiches restent consultables.
