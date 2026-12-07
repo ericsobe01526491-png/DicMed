@@ -77,6 +77,38 @@
   }
   const maj = (cle, valeur) => { P[cle] = valeur; sauver(); sync(); dessiner(); };
 
+  // ---- DicMed Lens : section réservée à l'administrateur
+  // Le mode administrateur s'affiche ou se masque en touchant 5 fois de suite le titre « Paramètres ».
+  // ATTENTION : ce n'est qu'un affichage discret, pas une protection. La vraie protection est que l'APK public ne contient pas le code de Lens.
+  const admin = () => { try { return localStorage.getItem("dicmed_admin") === "1"; } catch { return false; } };
+  function actionLens(params) {
+    if (!natif()) return;
+    const u = "intent://reglages?" + new URLSearchParams(params) + "#Intent;scheme=dicmed;package=" + PKG + ";end";
+    try { (window.__ouvrirLien || (x => { location.href = x; }))(u); } catch {}
+  }
+  function sectionLens() {
+    if (!admin()) return null;
+    const app = natif();
+    const bouton = (texte, params) => h("button", {type: "button", class: "par-btn", onclick: () => actionLens(params)}, texte);
+    return h("section", {class: "par-sec" + (app ? "" : " off")}, h("h2", {}, "DicMed Lens (administrateur)"),
+      h("div", {class: "par-ligne bloc"},
+        h("small", {}, "Reconnaît les termes médicaux de DicMed dans le texte de vos autres applications, les souligne en bleu et affiche leur définition dans une bulle. Fonctionne hors ligne. Le texte lu à l’écran n’est ni enregistré ni envoyé."),
+        app ? null : h("p", {class: "par-note"}, "Disponible dans l’application Android DicMed (version administrateur).")),
+      h("div", {class: "par-ligne bloc"}, h("strong", {}, "Bulle DicMed Lens"),
+        h("small", {}, "Ouvre la bulle flottante. La première fois, une aide explique comment activer le service d’accessibilité d’Android."),
+        h("div", {class: "par-choix"}, bouton("Ouvrir DicMed Lens", {lens: 1}), bouton("Fermer DicMed Lens", {lens: 0}))),
+      h("div", {class: "par-ligne bloc"}, h("strong", {}, "Soulignement bleu des termes"),
+        h("small", {}, "Le trait n’apparaît que dans les applications qui indiquent la position exacte du texte ; sinon les termes restent dans la liste de la bulle."),
+        h("div", {class: "par-choix"}, bouton("Activer", {ls: 1}), bouton("Désactiver", {ls: 0}))),
+      h("div", {class: "par-ligne bloc"}, h("strong", {}, "Reconnaissance"),
+        h("small", {}, "Suspendre arrête réellement l’analyse du texte."),
+        h("div", {class: "par-choix"}, bouton("Activer", {la: 1}), bouton("Suspendre", {la: 0}))),
+      h("div", {class: "par-ligne bloc"}, h("strong", {}, "Service d’accessibilité"),
+        h("small", {}, "Ouvre les réglages d’accessibilité d’Android pour activer ou désactiver DicMed Lens. La couleur, la transparence, le thème et la taille du texte de la bulle s’appliquent aussi au panneau de Lens."),
+        bouton("Réglages d’accessibilité d’Android", {lens: 2})),
+      h("p", {class: "par-aide"}, "Mode administrateur : touchez 5 fois le titre « Paramètres » pour masquer cette section."));
+  }
+
   // ---- éléments d'interface
   function interrupteur(titre, aide, cle, inactif) {
     return h("div", {class: "par-ligne"},
@@ -136,8 +168,22 @@
       app ? h("div", {class: "par-ligne bloc"}, h("small", {}, "Les réglages sont envoyés à la bulle à chaque changement" + (synchro ? " (dernier envoi à " + new Date(synchro).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) + ")" : "") + "."),
         h("button", {class: "par-btn", type: "button", onclick: () => sync()}, "Réappliquer les réglages à la bulle")) : null);
 
-    zone.replaceChildren(h("div", {class: "par"}, info, general, apparence, bulle));
+    zone.replaceChildren(h("div", {class: "par"}, info, general, apparence, bulle, sectionLens()));
   }
+
+  // Mode administrateur : 5 touchers rapides sur le titre de la rubrique
+  const titre = document.querySelector("#vue-params h1");
+  let touchers = [];
+  if (titre) titre.addEventListener("click", () => {
+    const t = Date.now();
+    touchers = touchers.filter(x => t - x < 4000);
+    touchers.push(t);
+    if (touchers.length >= 5) {
+      touchers = [];
+      try { localStorage.setItem("dicmed_admin", admin() ? "0" : "1"); } catch {}
+      dessiner();
+    }
+  });
 
   appliquerNuance();
   dessiner();
