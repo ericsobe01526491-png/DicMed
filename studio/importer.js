@@ -1,0 +1,213 @@
+"use strict";
+// DicMed Studio — phase 4 : import non destructif de fiches JSON, rapport, export compatible DicMed.
+(function () {
+  const NB = 50;
+  let prevu = null, rapport = null;
+  const txt = (s, err) => { const e = $("#i-msg"); e.textContent = s || ""; e.className = err ? "err" : "vide"; };
+  const lireFichier = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("lecture impossible")); r.readAsText(f); });
+  function telecharger(nom, obj) {
+    const a = h("a", {href: URL.createObjectURL(new Blob([JSON.stringify(obj)], {type: "application/json"})), download: nom});
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  async function existants() {
+    const ids = new Set(), termes = new Set();
+    for (let d = 0; ; d += 1000) {
+      const r = await sb.from("fiches").select("id,type,terme").range(d, d + 999);
+      if (r.error) throw r.error;
+      r.data.forEach(x => { ids.add(x.id); termes.add(x.type + "|" + x.terme.toLowerCase()); });
+      if (r.data.length < 1000) break;
+    }
+    return {ids, termes};
+  }
+
+  async function analyser() {
+    const fichiers = [...$("#i-fic").files];
+    if (!fichiers.length) return txt("Choisissez d’abord un ou plusieurs fichiers JSON.", true);
+    $("#i-go").hidden = true; $("#i-res").replaceChildren(); txt("Analyse en cours…");
+    try {
+      const rub = new Set(((await sb.from("rubriques").select("id")).data || []).map(x => x.id));
+      const ex = await existants(), vusId = new Set(), vusTerme = new Set();
+      const ok = [], erreurs = [], doublons = [], presentes = [], illisibles = [];
+      for (const fic of fichiers) {
+        let json; try { json = /\.docx$/i.test(fic.name) ? {termes: await depuisWord(fic)} : JSON.parse(await lireFichier(fic)); } catch (e) { illisibles.push(fic.name + (e.message ? " (" + e.message + ")" : "")); continue; }
+        const liste = Array.isArray(json) ? json : json.termes || json.fiches;
+        if (!Array.isArray(liste)) { illisibles.push(fic.name + " (aucune liste « termes » ou « fiches »)"); continue; }
+        const date = json.genere_le ? new Date(json.genere_le).toISOString() : new Date().toISOString();
+        for (const f of liste) {
+          const pb = [];
+          if (!f || typeof f !== "object") pb.push("n’est pas une fiche");
+          else {
+            if (!/^[a-z0-9-]+$/.test(f.id || "")) pb.push("identifiant invalide");
+            if (!String(f.terme || "").trim()) pb.push("terme manquant");
+            if (!rub.has(f.type)) pb.push(`rubrique inconnue « ${f.type} »`);
+            if (!String(f.categorie || "").trim()) pb.push("catégorie manquante");
+          }
+          const nom = (f && (f.terme || f.id)) || "?";
+          if (pb.length) { erreurs.push({fiche: nom, motif: pb.join(", ")}); continue; }
+          const cle = f.type + "|" + f.terme.toLowerCase();
+          if (ex.ids.has(f.id) || vusId.has(f.id)) { presentes.push(nom); continue; }
+          if (ex.termes.has(cle) || vusTerme.has(cle)) { doublons.push(nom); continue; }
+          vusId.add(f.id); vusTerme.add(cle); ok.push({f, date});
+        }
+      }
+      prevu = {ok, erreurs, doublons, presentes, illisibles, fichiers: fichiers.map(f => f.name), word: fichiers.some(f => /\.docx$/i.test(f.name))};
+      const ligne = (n, t) => h("li", {}, h("b", {}, String(n)), " " + t);
+      $("#i-res").replaceChildren(h("ul", {class: "bilan"}, ligne(ok.length, "fiche(s) prêtes à être importées"), ligne(presentes.length, "déjà présente(s) : ignorées, jamais écrasées"),
+        ligne(doublons.length, "doublon(s) de terme : ignoré(s)"), ligne(erreurs.length, "fiche(s) invalide(s) : ignorée(s)"), illisibles.length ? ligne(illisibles.length, "fichier(s) illisible(s) : " + illisibles.join(", ")) : null),
+        erreurs.length ? h("details", {}, h("summary", {}, "Voir les fiches invalides"), ...erreurs.slice(0, 30).map(e => h("p", {}, `${e.fiche} : ${e.motif}`))) : null,
+        doublons.length ? h("details", {}, h("summary", {}, "Voir les doublons"), h("p", {}, doublons.slice(0, 30).join(", "))) : null);
+      txt(ok.length ? "Vérifiez le bilan, puis lancez l’import." : "Rien à importer.");
+      $("#i-go").hidden = !ok.length; $("#i-go").textContent = `Importer ${ok.length} fiche(s)`;
+    } catch (e) { txt("Analyse impossible : " + (e.message || e), true); }
+  }
+
+  async function importer() {
+    if (!prevu || !prevu.ok.length) return;
+    const enLigne = document.querySelector("input[name=i-st]:checked").value === "publie" && !prevu.word;
+    if (!confirm(`Importer ${prevu.ok.length} fiche(s) ${enLigne ? "comme déjà publiées" : "en brouillon"} ?`)) return;
+    $("#i-go").disabled = $("#i-an").disabled = true; const bar = $("#i-prog"); bar.hidden = false; bar.max = prevu.ok.length; bar.value = 0;
+    const ligne = ({f, date}) => {
+      const r = {id: f.id, terme: f.terme.trim(), type: f.type, contenu: f, statut: enLigne ? "publie" : "brouillon"};
+      if (enLigne) Object.assign(r, {contenu_publie: f, en_ligne: true, publie_le: date, maj_publique: date});
+      return r;
+    };
+    let faites = 0; const echecs = [];
+    for (let i = 0; i < prevu.ok.length; i += NB) {
+      const lot = prevu.ok.slice(i, i + NB), r = await sb.from("fiches").insert(lot.map(ligne));
+      if (!r.error) faites += lot.length;
+      else for (const x of lot) { const u = await sb.from("fiches").insert(ligne(x)); u.error ? echecs.push({fiche: x.f.terme, motif: u.error.message}) : faites++; }
+      bar.value = Math.min(i + NB, prevu.ok.length); txt(`Import en cours : ${bar.value} / ${prevu.ok.length}`);
+    }
+    rapport = {date: new Date().toISOString(), fichiers: prevu.fichiers, statut: enLigne ? "publie" : "brouillon", importees: faites, ignorees_presentes: prevu.presentes.length,
+               doublons: prevu.doublons, invalides: prevu.erreurs, echecs};
+    await sb.from("journal").insert({operation: "import", ok: !echecs.length, details: {nombre: faites, fichiers: prevu.fichiers, echecs: echecs.length}});
+    bar.hidden = true; $("#i-go").hidden = true; $("#i-an").disabled = false; $("#i-go").disabled = false; prevu = null;
+    $("#i-res").replaceChildren(h("p", {}, h("b", {}, `${faites} fiche(s) importée(s)`), echecs.length ? `, ${echecs.length} échec(s).` : ". Aucune erreur."),
+      h("button", {class: "btn ghost", type: "button", onclick: () => telecharger("rapport-import.json", rapport)}, "Télécharger le rapport"));
+    txt(echecs.length ? "Certaines fiches n’ont pas pu être importées : voir le rapport." : "Terminé. Retrouvez-les dans « Fiches ».", !!echecs.length);
+  }
+
+  async function exporter(mode) {
+    txt("Préparation de l’export…");
+    try {
+      const fich = Object.fromEntries(((await sb.from("rubriques").select("id,fichier")).data || []).map(x => [x.id, x.fichier]));
+      const tout = mode === "tout", sortie = [];
+      for (let d = 0; ; d += 1000) {
+        let q = sb.from("fiches").select(tout ? "id,type,statut,contenu" : "id,type,contenu_publie");
+        if (!tout) q = q.eq("en_ligne", true);
+        const r = await q.order("id").range(d, d + 999);
+        if (r.error) throw r.error;
+        r.data.forEach(x => { if (tout || (fich[x.type] === "bio") === (mode === "bio")) sortie.push(x); });
+        if (r.data.length < 1000) break;
+      }
+      const jour = new Date().toISOString().slice(0, 10);
+      if (tout) telecharger(`sauvegarde-studio-${jour}.json`, {genere_le: jour, nombre_fiches: sortie.length, fiches: sortie.map(x => ({statut: x.statut, contenu: x.contenu}))});
+      else if (mode === "bio") telecharger("bio.json", {titre: "Alimentation et plantes médicinales", genere_le: jour, fiches: sortie.map(x => x.contenu_publie)});
+      else telecharger("termes.json", {titre: "Dictionnaire médical DICMED — dictionnaire mis à jour", langue: "fr", genere_le: jour, source: "DicMed Studio", nombre_fiches: sortie.length, termes: sortie.map(x => x.contenu_publie)});
+      txt(`${sortie.length} fiche(s) exportée(s).`);
+    } catch (e) { txt("Export impossible : " + (e.message || e), true); }
+  }
+  // ---- Documents Word : Titre 1 = terme, Titre 2 = nom du champ, texte et listes dessous = contenu
+  const norm = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const slug = s => norm(s).replace(/ /g, "-").slice(0, 80);
+  let RUBM = null;
+  // Mode « numéroté » : « 1. Nom : … », « 2. Synonymes : … » (chaque fiche commence par « 1. Nom… », une ligne vide la termine)
+  const SKIP = new Set(["id", "ordre_rubriques", "terme", "latin", "type", "systeme", "categorie", "resume", "synonymes", "definition", "nature", "src", "groupe", "ordre", "relu"]);
+  function construireNumerote(doc, rubId, cat, sys, modele) {
+    const cle = lib => { const n = norm(lib), m = modele.find(x => norm(x.label) === n || x.k === n.replace(/ /g, "_")); return m ? {k: m.k, kind: m.kind} : {k: n.replace(/ /g, "_"), kind: null}; };
+    const brutes = []; let b = null, c = null, n = 0, prec = "";
+    for (const el of doc.body.children) {
+      const t = el.textContent.replace(/\s+/g, " ").trim(), tag = el.tagName, liste = tag === "UL" || tag === "OL";
+      if (tag === "TABLE" || !t) { b = null; continue; }
+      const m = liste ? null : t.match(/^(\d+)\.\s*(.*)$/);
+      if (m && +m[1] === 1 && /^nom/i.test(m[2])) { b = {titre: prec, champs: []}; brutes.push(b); n = 0; }
+      if (b && m && +m[1] === n + 1) {
+        n++; let lib = m[2], val = ""; const i = lib.indexOf(":");
+        if (i >= 0) { val = lib.slice(i + 1).trim(); lib = lib.slice(0, i).trim(); }
+        c = {lib, lignes: val ? [val] : [], liste: false}; b.champs.push(c);
+      } else if (b && c) { liste ? (c.lignes.push(...[...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean)), c.liste = true) : c.lignes.push(t); }
+      if (!liste) prec = t;
+    }
+    return brutes.map(b => {
+      const f = {type: rubId, categorie: cat, ...(sys ? {systeme: sys} : {})}, ordre = [];
+      for (const c of b.champs) {
+        const nl = norm(c.lib);
+        if (/^nom( du parametre biologique)?$/.test(nl)) { f.terme = c.lignes.join(" ").replace(/[.\s]+$/, ""); continue; }
+        const {k, kind} = cle(c.lib); if (!k || !c.lignes.length) continue;
+        const genre = kind || (c.liste ? "list" : "text");
+        if (genre === "list") f[k] = c.lignes.flatMap(l => c.liste ? [l] : l.split(";")).map(l => l.trim().replace(k === "synonymes" ? /\.$/ : /$^/, "")).filter(Boolean);
+        else if (genre === "text") f[k] = c.lignes.join("\n");
+        if (k in f && !SKIP.has(k)) ordre.push(k);
+      }
+      if (!f.terme) f.terme = b.titre.replace(/^(\d+\.|FICHE \d+ —)\s*/, "");
+      f.id = slug(f.terme); if (ordre.length) f.ordre_rubriques = ordre;
+      return {id: f.id, terme: f.terme, ...f};
+    });
+  }
+  function construire(doc, rubId, cat, sys, modele) {
+    if (![...doc.body.children].some(e => e.tagName === "H1")) return construireNumerote(doc, rubId, cat, sys, modele);
+    const cle = lib => { const n = norm(lib), m = modele.find(x => norm(x.label) === n || x.k === n.replace(/ /g, "_")); return m ? {k: m.k, kind: m.kind} : {k: n.replace(/ /g, "_"), kind: "text"}; };
+    const fiches = []; let f = null, ch = null;
+    const ajoute = items => {
+      if (!f || !ch || !items.length) return;
+      if (ch.kind === "list") f[ch.k] = [...(f[ch.k] || []), ...items];
+      else if (ch.kind === "text") f[ch.k] = [f[ch.k], items.join("\n")].filter(Boolean).join("\n");
+    };
+    for (const el of doc.body.children) {
+      const t = el.textContent.trim(), tag = el.tagName;
+      if (!t) continue;
+      if (tag === "H1") { f = {id: slug(t), terme: t, type: rubId, categorie: cat, ...(sys ? {systeme: sys} : {})}; fiches.push(f); ch = null; }
+      else if (!f) continue;
+      else if (tag === "H2" || tag === "H3") { ch = cle(t); if (!ch.k) ch = null; }
+      else if (tag === "UL" || tag === "OL") ajoute([...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean));
+      else ajoute([t]);
+    }
+    return fiches;
+  }
+  const chargerMammoth = () => window.mammoth ? Promise.resolve() : new Promise((ok, ko) => {
+    const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js";
+    s.onload = ok; s.onerror = () => ko(new Error("bibliothèque Word indisponible : vérifiez la connexion")); document.head.append(s);
+  });
+  async function chargerRubriques() {
+    const r = await sb.from("rubriques").select("id,nom,modele").order("ordre"); RUBM = {};
+    (r.data || []).forEach(x => RUBM[x.id] = x.modele || []);
+    $("#i-rub").replaceChildren(...(r.data || []).map(x => h("option", {value: x.id}, x.nom)));
+  }
+  async function depuisWord(fic) {
+    await chargerMammoth(); if (!RUBM) await chargerRubriques();
+    const r = await mammoth.convertToHtml({arrayBuffer: await fic.arrayBuffer()},
+      {ignoreEmptyParagraphs: false, styleMap: ["p[style-name='Titre 1'] => h1:fresh", "p[style-name='Titre 2'] => h2:fresh", "p[style-name='Titre 3'] => h3:fresh"]});
+    const rub = $("#i-rub").value;
+    return construire(new DOMParser().parseFromString(r.value, "text/html"), rub, $("#i-cat").value.trim(), $("#i-sys").value.trim(), RUBM[rub] || []);
+  }
+  $("#i-fic").onchange = () => {
+    const w = [...$("#i-fic").files].some(f => /\.docx$/i.test(f.name)); $("#i-word").hidden = !w;
+    if (w && !RUBM) chargerRubriques();
+  };
+  window.__construireWord = construire;
+
+  // ---- Contrôle des doublons (accents, majuscules et ponctuation ignorés ; synonymes compris)
+  async function doublons() {
+    $("#d-res").replaceChildren(); txt("Recherche des doublons…");
+    try {
+      const tous = [];
+      for (let d = 0; ; d += 1000) {
+        const r = await sb.from("fiches").select("id,terme,type,syn:contenu->synonymes").order("id").range(d, d + 999);
+        if (r.error) throw r.error; tous.push(...r.data); if (r.data.length < 1000) break;
+      }
+      const parTerme = new Map(), groupes = [], liens = [];
+      tous.forEach(f => { const k = norm(f.terme); if (k) parTerme.set(k, [...(parTerme.get(k) || []), f]); });
+      parTerme.forEach(l => { if (l.length > 1) groupes.push(l); });
+      tous.forEach(f => (Array.isArray(f.syn) ? f.syn : []).forEach(s => { (parTerme.get(norm(s)) || []).filter(g => g.id !== f.id).forEach(g => liens.push([f, s, g])); }));
+      const lien = f => h("a", {href: "#fiche/" + encodeURIComponent(f.id)}, f.terme + " (" + f.type + ")");
+      $("#d-res").replaceChildren(
+        h("p", {}, h("b", {}, String(groupes.length)), " terme(s) en double · ", h("b", {}, String(liens.length)), " synonyme(s) identique(s) au terme d’une autre fiche"),
+        ...groupes.slice(0, 60).map(g => h("div", {class: "item"}, h("span", {}, ...g.flatMap((f, i) => [i ? " ↔ " : "", lien(f)])))),
+        ...liens.slice(0, 60).map(([f, s, g]) => h("div", {class: "item"}, h("span", {}, lien(f), ` a pour synonyme « ${s} », terme de `, lien(g)))));
+      txt(groupes.length + liens.length ? "Ouvrez chaque fiche pour fusionner, renommer ou supprimer." : "Aucun doublon détecté.");
+    } catch (e) { txt("Contrôle impossible : " + (e.message || e), true); }
+  }
+  $("#d-go").onclick = doublons;
+  $("#i-an").onclick = analyser; $("#i-go").onclick = importer;
+  $("#x-termes").onclick = () => exporter("termes"); $("#x-bio").onclick = () => exporter("bio"); $("#x-tout").onclick = () => exporter("tout");
+})();

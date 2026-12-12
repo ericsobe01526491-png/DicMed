@@ -86,6 +86,14 @@
     const u = "intent://reglages?" + new URLSearchParams(params) + "#Intent;scheme=dicmed;package=" + PKG + ";end";
     try { (window.__ouvrirLien || (x => { location.href = x; }))(u); } catch {}
   }
+  // ---- DicMed Studio : lien vers l'espace de rédaction et de publication (la connexion et les droits sont vérifiés par le Studio lui-même)
+  function sectionStudio() {
+    if (!admin()) return null;
+    return h("section", {class: "par-sec"}, h("h2", {}, "DicMed Studio (administrateur)"),
+      h("div", {class: "par-ligne bloc"}, h("strong", {}, "Rédiger et publier les fiches"),
+        h("small", {}, "Ouvre DicMed Studio : connexion obligatoire avec votre compte administrateur."),
+        h("a", {class: "par-btn", href: "studio/", style: "display:inline-block;text-decoration:none"}, "Ouvrir DicMed Studio")));
+  }
   function sectionLens() {
     if (!admin()) return null;
     const app = natif();
@@ -100,6 +108,9 @@
       h("div", {class: "par-ligne bloc"}, h("strong", {}, "Soulignement bleu des termes"),
         h("small", {}, "Le trait n’apparaît que dans les applications qui indiquent la position exacte du texte ; sinon les termes restent dans la liste de la bulle."),
         h("div", {class: "par-choix"}, bouton("Activer", {ls: 1}), bouton("Désactiver", {ls: 0}))),
+      h("div", {class: "par-ligne bloc"}, h("strong", {}, "Lecture de l’écran pour souligner (PDF, Word, Notes…)"),
+        h("small", {}, "Quand une application ne donne pas la position des mots, DicMed Lens lit l’écran avec la reconnaissance de texte (OCR) faite sur le téléphone, sans Internet. L’image n’est ni enregistrée ni envoyée. Demande Android 11 ou plus."),
+        h("div", {class: "par-choix"}, bouton("Activer", {oc: 1}), bouton("Désactiver", {oc: 0}))),
       h("div", {class: "par-ligne bloc"}, h("strong", {}, "Reconnaissance"),
         h("small", {}, "Suspendre arrête réellement l’analyse du texte."),
         h("div", {class: "par-choix"}, bouton("Activer", {la: 1}), bouton("Suspendre", {la: 0}))),
@@ -168,7 +179,7 @@
       app ? h("div", {class: "par-ligne bloc"}, h("small", {}, "Les réglages sont envoyés à la bulle à chaque changement" + (synchro ? " (dernier envoi à " + new Date(synchro).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) + ")" : "") + "."),
         h("button", {class: "par-btn", type: "button", onclick: () => sync()}, "Réappliquer les réglages à la bulle")) : null);
 
-    zone.replaceChildren(h("div", {class: "par"}, info, general, apparence, bulle, sectionLens()));
+    zone.replaceChildren(h("div", {class: "par"}, info, general, apparence, bulle, sectionStudio(), sectionLens()));
   }
 
   // Mode administrateur : 5 touchers rapides sur le titre de la rubrique

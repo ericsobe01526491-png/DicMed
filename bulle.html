@@ -25,6 +25,7 @@ body.compact .complet{display:none}
 body.etendu .court{display:none}
 </style></head>
 <body class="compact"><p class="vide">Chargement…</p>
+<script src="sync.js"></script>
 <script>
 "use strict";
 const SING = {maladie:"Maladie", muscle:"Muscle", hormone:"Hormone", tissu:"Tissu", anatomie:"Anatomie", reflexe:"Réflexe naturel", jargon:"Jargon médical", biologie:"Biologie", bio:"Bio"};
@@ -55,7 +56,7 @@ function h(tag, attrs, ...kids) {
 
 let FICHES = [], pret = false, attente = null, etendu = false, courant = null, hist = [];
 
-fetch("termes.json").then(r => r.json()).then(d => {
+fetch("termes.json").then(r => r.json()).then(d => window.dicmedFusion ? window.dicmedFusion(d, "termes", 1500) : d).then(d => {
   FICHES = (Array.isArray(d) ? d : d.termes || []).filter(f => f && (f.terme || f.nom));
   FICHES.forEach(f => {
     f.terme = f.terme || f.nom;

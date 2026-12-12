@@ -14,7 +14,7 @@ function compterVue(f) {
   try { if (sessionStorage.getItem("dicmed_vu_" + f.id)) return; sessionStorage.setItem("dicmed_vu_" + f.id, "1"); } catch {}
   try { dicmedSupabase.from("vues_fiches").insert({fiche_id: f.id, terme: f.terme}).then(() => {}, () => {}); } catch {}
 }
-const VERSION = "20261128a";
+const VERSION = "20261212a";
 const $ = s => document.querySelector(s);
 const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/[’']/g, " ").toLowerCase().trim();
 const store = {
@@ -282,7 +282,8 @@ async function charger() {
     try {
       const r = await fetch(c + "?v=" + VERSION, {cache: "no-cache"});
       if (!r.ok) { erreurs.push(c + " : erreur " + r.status); continue; }
-      return await r.json();
+      const j = await r.json();
+      return window.dicmedFusion ? window.dicmedFusion(j, "termes") : j;   // + fiches publiées depuis DicMed Studio
     } catch (e) { erreurs.push(c + " : " + e.message); }
   }
   throw new Error(erreurs.join("\n"));

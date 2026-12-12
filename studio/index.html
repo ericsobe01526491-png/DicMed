@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>DicMed Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1E5BB8">
+<link rel="stylesheet" href="studio.css">
+<script>
+window.addEventListener("error",function(e){var m=document.getElementById("lm");if(!m)return;var t=e.target;
+m.textContent=(t&&t.src)?"Fichier introuvable ou bloqué : "+t.src.split("/").pop():"Erreur : "+e.message+" ("+(e.filename||"").split("/").pop()+" ligne "+e.lineno+")";},true);
+</script>
+</head>
+<body>
+<section id="connexion" class="login">
+  <form id="lf" onsubmit="if(!window.dicmedStudio){document.getElementById('lm').textContent='Le fichier studio.js ne s’est pas chargé correctement.';}return false;">
+    <p class="marque">✚ DicMed Studio</p>
+    <h1>Connexion</h1>
+    <label for="em">Adresse e-mail</label><input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required>
+    <button id="lb" class="btn" type="submit">Se connecter</button>
+    <p id="lm" role="status"></p>
+    <a href="../index.html">← Retour à DicMed</a>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="bandeau"><p class="marque">✚ DicMed Studio</p><span class="devise">La médecine, en mots simples.</span></header>
+  <nav class="haut"><a href="../index.html">Voir DicMed</a><a href="../admin/espace-admin.html">Contributions et statistiques</a><button id="out" type="button" class="lien">Déconnexion</button></nav>
+  <div class="corps">
+    <aside class="cote" id="menu" aria-label="Sections">
+      <button type="button" data-v="tableau"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Tableau</button>
+      <button type="button" data-v="fiches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M9 13h8M9 17h6"/></svg>Fiches</button>
+    <button type="button" data-v="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Import</button>
+    </aside>
+    <main>
+      <p id="msg" role="status"></p>
+      <section id="v-tableau" hidden>
+        <p class="fil">Studio › <b>Tableau de bord</b></p><h1>Tableau de bord</h1>
+        <div class="kpis" id="kpis"></div>
+        <div class="deux">
+          <div class="panneau"><h2>Fiches par rubrique</h2><div id="par-rub"></div></div>
+          <div class="panneau"><h2>Dernières modifications</h2><div id="dernieres"></div><h2>Dernières publications</h2><div id="journal"></div></div>
+        </div>
+      </section>
+      <section id="v-import" hidden>
+        <p class="fil">Studio › <b>Import / Export</b></p><h1>Import / Export</h1>
+        <p id="i-msg" class="vide" role="status"></p>
+        <div class="panneau"><h2>Importer des fiches (JSON)</h2>
+          <p class="vide">Choisissez termes.json, bio.json ou tout autre fichier de fiches. L’import n’écrase jamais une fiche existante.</p>
+          <input id="i-fic" type="file" accept=".json,.docx,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple aria-label="Fichiers JSON">
+          <fieldset id="i-word" hidden><legend>Document Word : une fiche par Titre 1</legend>
+            <label>Rubrique <select id="i-rub"></select></label>
+            <label>Catégorie <input id="i-cat" placeholder="obligatoire pour publier"></label>
+            <label>Système <input id="i-sys"></label>
+            <p class="vide">Titre 1 = terme · Titre 2 = nom du champ (ex. Définition) · le texte et les listes en dessous = contenu. Toujours importé en brouillon.</p></fieldset>
+          <fieldset><legend>Statut des fiches importées</legend>
+            <label><input type="radio" name="i-st" value="publie" checked> Déjà en ligne dans DicMed (migration)</label>
+            <label><input type="radio" name="i-st" value="brouillon"> Nouvelles fiches (brouillons)</label></fieldset>
+          <p><button id="i-an" class="btn ghost" type="button">Analyser</button></p>
+          <div id="i-res"></div>
+          <p><button id="i-go" class="btn" type="button" hidden>Importer</button> <progress id="i-prog" hidden></progress></p>
+        </div>
+        <div class="panneau"><h2>Contrôle des doublons</h2>
+          <p class="vide">Repère les termes identiques (accents et majuscules ignorés) et les synonymes qui sont aussi le terme d’une autre fiche.</p>
+          <p><button id="d-go" class="btn ghost" type="button">Rechercher les doublons</button></p><div id="d-res"></div>
+        </div>
+        <div class="panneau"><h2>Exporter</h2>
+          <p class="vide">Les fichiers gardent la structure historique de DicMed. L’export n’est pas nécessaire pour publier : c’est une sauvegarde et une garantie de compatibilité.</p>
+          <p><button id="x-termes" class="btn ghost" type="button">termes.json (fiches publiées)</button> <button id="x-bio" class="btn ghost" type="button">bio.json (fiches publiées)</button> <button id="x-tout" class="btn ghost" type="button">Sauvegarde complète</button></p>
+        </div>
+      </section>
+      <section id="v-editeur" hidden>
+        <p class="fil"><a href="#fiches">← Fiches</a></p>
+        <div class="e-tete"><h1 id="e-titre">Nouvelle fiche</h1><span id="e-statut"></span></div>
+        <p id="e-save" class="vide" role="status"></p>
+        <div class="e-barre">
+          <button id="e-save-b" class="btn" type="button">Enregistrer</button>
+          <button id="e-verif" class="btn ghost" type="button">Marquer à vérifier</button>
+          <button id="e-pub" class="btn" type="button">Publier</button>
+          <button id="e-prev" class="btn ghost" type="button">Aperçu</button>
+          <button id="e-dup" class="btn ghost" type="button">Dupliquer</button>
+          <button id="e-hist-b" class="btn ghost" type="button">Historique</button>
+          <button id="e-sup" class="btn ghost" type="button">Supprimer</button>
+        </div>
+        <div class="e-barre">
+          <label class="prog">Publier le <input id="e-prog" type="datetime-local"></label>
+          <button id="e-prog-b" class="btn ghost" type="button">Programmer</button>
+        </div>
+        <div class="e-grille"><form id="e-form" onsubmit="return false"></form><aside id="e-apercu" class="panneau" hidden></aside></div>
+        <div id="e-hist" class="panneau" hidden></div>
+      </section>
+      <section id="v-fiches" hidden>
+        <p class="fil">Studio › <b>Fiches</b></p><h1>Fiches</h1>
+        <div class="outils">
+          <input id="f-txt" type="search" placeholder="Rechercher un terme…" aria-label="Rechercher un terme">
+          <select id="f-rub" aria-label="Rubrique"></select>
+          <select id="f-st" aria-label="Statut"><option value="">Tous les statuts</option><option value="brouillon">Brouillon</option><option value="a_verifier">À vérifier</option><option value="publie">Publié</option><option value="retire">Retiré</option></select>
+        <select id="f-n" aria-label="Fiches par page"><option value="10">10 par page</option><option value="50" selected>50 par page</option><option value="100">100 par page</option></select>
+          <a class="btn" href="#nouvelle">+ Nouvelle fiche</a>
+        </div>
+        <div class="lot" id="lot" hidden><span id="lot-n"></span><button id="b-pub" class="btn" type="button">Publier</button><button id="b-ret" class="btn ghost" type="button">Retirer de DicMed</button></div>
+        <p id="nb" class="nb"></p>
+        <div class="table"><table><thead><tr><th><input type="checkbox" id="tout" aria-label="Tout sélectionner"></th><th>Terme</th><th>Version</th><th>Rubrique</th><th>Modifié le</th><th>Statut</th></tr></thead><tbody id="lignes"></tbody></table></div>
+        <div class="pages"><button id="prec" class="btn ghost" type="button">Précédent</button><span id="pg"></span><button id="suiv" class="btn ghost" type="button">Suivant</button></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../supabase-config.js"></script>
+<script src="studio.js"></script>
+<script src="editeur.js"></script>
+<script src="importer.js"></script>
+</body>
+</html>

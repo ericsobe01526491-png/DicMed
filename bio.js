@@ -24,6 +24,7 @@ function bioInit() {
 fetch("data/bio.json?v=" + VERSION)
   .then(r => r.ok ? r.json() : {fiches: []})
   .catch(() => ({fiches: []}))
+  .then(d => window.dicmedFusion ? window.dicmedFusion(d, "bio") : d)
   .then(d => {
     bioListe = (d.fiches || []).filter(f => f && (f.terme || f.nom)).map(f => {
       f.terme = f.terme || f.nom; f.type = "bio"; f.categorie = f.categorie || "Bio";
