@@ -132,7 +132,7 @@ window.Editeur = (function () {
   async function ouvrir(id) {
     await quitter();
     if (!rubs) { const r = await sb.from("rubriques").select("id,nom,modele").order("ordre"); rubs = Object.fromEntries((r.data || []).map(x => [x.id, x])); }
-    ["tableau", "fiches", "editeur", "import"].forEach(v => $("#v-" + v).hidden = v !== "editeur");
+    VUES.forEach(v => $("#v-" + v).hidden = v !== "editeur");
     document.querySelectorAll("#menu button").forEach(b => b.classList.toggle("on", b.dataset.v === "fiches"));
     info(""); $("#e-hist").hidden = true;
     if (id) {

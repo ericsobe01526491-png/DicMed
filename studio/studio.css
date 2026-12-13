@@ -70,3 +70,9 @@ details{border:1px solid var(--bord);border-radius:10px;padding:10px}summary{cur
 #e-apercu.panneau{margin-bottom:0}
 #i-word label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#e-hist{margin-top:16px}
 .prog{display:flex;gap:8px;align-items:center;font-size:14px}
+
+button.kpi{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}button.kpi:hover:not(:disabled){outline:2px solid var(--bleu)}button.kpi:disabled{cursor:default}
+.clic{cursor:pointer}.clic:hover{background:#EAF2FD}
+.ligne.rang{grid-template-columns:28px 1fr 2fr auto}
+.carte{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}.carte header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ch{font-size:14px}.ch b{color:var(--doux)}

@@ -28,22 +28,36 @@ m.textContent=(t&&t.src)?"Fichier introuvable ou bloqué : "+t.src.split("/").po
 
 <div id="app" hidden>
   <header class="bandeau"><p class="marque">✚ DicMed Studio</p><span class="devise">La médecine, en mots simples.</span></header>
-  <nav class="haut"><a href="../index.html">Voir DicMed</a><a href="../admin/espace-admin.html">Contributions et statistiques</a><button id="out" type="button" class="lien">Déconnexion</button></nav>
+  <nav class="haut"><a href="../index.html">Voir DicMed</a><button id="out" type="button" class="lien">Déconnexion</button></nav>
   <div class="corps">
     <aside class="cote" id="menu" aria-label="Sections">
       <button type="button" data-v="tableau"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Tableau</button>
       <button type="button" data-v="fiches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M9 13h8M9 17h6"/></svg>Fiches</button>
     <button type="button" data-v="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Import</button>
+      <button type="button" data-v="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V10M12 21V3M19 21v-7"/></svg>Stats</button>
+      <button type="button" data-v="contrib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Avis</button>
     </aside>
     <main>
       <p id="msg" role="status"></p>
       <section id="v-tableau" hidden>
         <p class="fil">Studio › <b>Tableau de bord</b></p><h1>Tableau de bord</h1>
         <div class="kpis" id="kpis"></div>
+        <div class="panneau" style="margin-bottom:16px"><h2>Fiches par système</h2><div id="par-sys"></div></div>
         <div class="deux">
           <div class="panneau"><h2>Fiches par rubrique</h2><div id="par-rub"></div></div>
           <div class="panneau"><h2>Dernières modifications</h2><div id="dernieres"></div><h2>Dernières publications</h2><div id="journal"></div></div>
         </div>
+      </section>
+      <section id="v-stats" hidden>
+        <p class="fil">Studio › <b>Statistiques</b></p><h1>Mots les plus lus</h1>
+        <div class="outils"><select id="s-periode" aria-label="Période"><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">90 derniers jours</option><option value="365">12 derniers mois</option></select></div>
+        <div class="kpis"><div class="kpi"><span>Lectures de fiches</span><b id="s-total">—</b></div></div>
+        <div class="panneau"><div id="s-top"></div></div>
+      </section>
+      <section id="v-contrib" hidden>
+        <p class="fil">Studio › <b>Contributions</b></p><h1>Contributions des utilisateurs</h1>
+        <div class="outils" id="c-filtres"></div><p><button id="c-rafr" class="btn ghost" type="button">Actualiser</button></p>
+        <div id="c-liste"></div>
       </section>
       <section id="v-import" hidden>
         <p class="fil">Studio › <b>Import / Export</b></p><h1>Import / Export</h1>
@@ -97,11 +111,12 @@ m.textContent=(t&&t.src)?"Fichier introuvable ou bloqué : "+t.src.split("/").po
         <div class="outils">
           <input id="f-txt" type="search" placeholder="Rechercher un terme…" aria-label="Rechercher un terme">
           <select id="f-rub" aria-label="Rubrique"></select>
+          <select id="f-q" aria-label="Contrôle qualité"><option value="">Toutes les fiches</option><option value="relire">À relire</option><option value="sansdef">Sans définition</option></select>
           <select id="f-st" aria-label="Statut"><option value="">Tous les statuts</option><option value="brouillon">Brouillon</option><option value="a_verifier">À vérifier</option><option value="publie">Publié</option><option value="retire">Retiré</option></select>
         <select id="f-n" aria-label="Fiches par page"><option value="10">10 par page</option><option value="50" selected>50 par page</option><option value="100">100 par page</option></select>
           <a class="btn" href="#nouvelle">+ Nouvelle fiche</a>
         </div>
-        <div class="lot" id="lot" hidden><span id="lot-n"></span><button id="b-pub" class="btn" type="button">Publier</button><button id="b-ret" class="btn ghost" type="button">Retirer de DicMed</button></div>
+        <div class="lot" id="lot" hidden><span id="lot-n"></span><button id="b-pub" class="btn" type="button">Publier</button><button id="b-ret" class="btn ghost" type="button">Retirer de DicMed</button><button id="b-rel" class="btn ghost" type="button">Marquer relues</button><button id="b-del" class="btn ghost" type="button">Supprimer</button></div>
         <p id="nb" class="nb"></p>
         <div class="table"><table><thead><tr><th><input type="checkbox" id="tout" aria-label="Tout sélectionner"></th><th>Terme</th><th>Version</th><th>Rubrique</th><th>Modifié le</th><th>Statut</th></tr></thead><tbody id="lignes"></tbody></table></div>
         <div class="pages"><button id="prec" class="btn ghost" type="button">Précédent</button><span id="pg"></span><button id="suiv" class="btn ghost" type="button">Suivant</button></div>
@@ -114,5 +129,6 @@ m.textContent=(t&&t.src)?"Fichier introuvable ou bloqué : "+t.src.split("/").po
 <script src="studio.js"></script>
 <script src="editeur.js"></script>
 <script src="importer.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>

@@ -12,7 +12,8 @@ function h(tag, attrs = {}, ...kids) {
   return e;
 }
 const STATUTS = {brouillon: "Brouillon", a_verifier: "À vérifier", publie: "Publié", retire: "Retiré"};
-const OPS = {publication: "Publication", retrait: "Retrait", import: "Import", suppression: "Suppression", restauration: "Restauration"};
+const OPS = {publication: "Publication", retrait: "Retrait", import: "Import", suppression: "Suppression", restauration: "Restauration", relecture: "Relecture", publication_programmee: "Publication programmée"};
+const VUES = ["tableau", "fiches", "editeur", "import", "stats", "contrib"];
 let PAR_PAGE = 50;
 const RESEAU = "Impossible de joindre Supabase : réseau, VPN ou antivirus. Vous restez connecté, réessayez dans un instant.";
 let RUB = {}, page = 0, total = 0, sel = new Set(), ids = [];
@@ -58,26 +59,32 @@ document.querySelectorAll("#menu button").forEach(b => b.onclick = () => vue(b.d
 function vue(n) {
   if (window.Editeur) Editeur.quitter();
   history.replaceState(null, "", "#" + n); info("");
-  ["tableau", "fiches", "editeur", "import"].forEach(v => { $("#v-" + v).hidden = v !== n; const m = $(`#menu [data-v=${v}]`); if (m) m.classList.toggle("on", v === n); });
-  if (n === "tableau") tableau(); else if (n === "fiches") fiches();
+  VUES.forEach(v => { $("#v-" + v).hidden = v !== n; const m = $(`#menu [data-v=${v}]`); if (m) m.classList.toggle("on", v === n); });
+  if (n === "tableau") tableau(); else if (n === "fiches") fiches(); else if (n === "stats") Admin.statistiques(); else if (n === "contrib") Admin.contributions();
 }
 function route() {
   const hs = location.hash;
   if (hs.startsWith("#fiche/")) return Editeur.ouvrir(decodeURIComponent(hs.slice(7)));
   if (hs === "#nouvelle") return Editeur.ouvrir(null);
-  vue(hs === "#fiches" ? "fiches" : "tableau");
+  const v = hs.slice(1); vue(["fiches", "import", "stats", "contrib"].includes(v) ? v : "tableau");
 }
 window.addEventListener("hashchange", route);
 
 // ------------------------------------------------------------ tableau de bord
 async function tableau() {
+  await sb.rpc("publier_programmees");
   const {data, error} = await sb.rpc("stats_studio");
   if (error) return info("Erreur : " + error.message, true);
-  const s = data.statuts || {}, kpi = (l, v) => h("div", {class: "kpi"}, h("span", {}, l), h("b", {}, String(v || 0)));
-  $("#kpis").replaceChildren(kpi("Fiches", data.total), kpi("Brouillons", s.brouillon), kpi("À vérifier", s.a_verifier), kpi("Publiées", s.publie));
-  const max = Math.max(1, ...data.par_rubrique.map(r => r.n));
-  $("#par-rub").replaceChildren(...data.par_rubrique.map(r => h("div", {class: "ligne"}, h("span", {}, r.nom),
-    h("span", {class: "barre"}, h("i", {style: `width:${Math.round(100 * r.n / max)}%`})), h("b", {}, String(r.n)))));
+  const s = data.statuts || {};
+  const voir = f => () => { $("#f-st").value = f.st || ""; $("#f-rub").value = f.rub || ""; $("#f-q").value = f.q || ""; $("#f-txt").value = ""; page = 0; sel.clear(); vue("fiches"); };
+  const kpi = (l, v, f) => h("button", {class: "kpi", type: "button", onclick: f ? voir(f) : null, disabled: !f}, h("span", {}, l), h("b", {}, String(v || 0)));
+  $("#kpis").replaceChildren(kpi("Fiches", data.total, {}), kpi("À relire", data.a_relire, {q: "relire"}), kpi("Sans définition", data.sans_definition, {q: "sansdef"}),
+    kpi("Rubriques", data.par_rubrique.filter(r => r.n > 0).length), kpi("Brouillons", s.brouillon, {st: "brouillon"}), kpi("À vérifier", s.a_verifier, {st: "a_verifier"}), kpi("Publiées", s.publie, {st: "publie"}));
+  const barres = (zone, lignes, action) => { const max = Math.max(1, ...lignes.map(r => r.n));
+    zone.replaceChildren(...lignes.map(r => h("div", {class: "ligne" + (action ? " clic" : ""), onclick: action ? action(r) : null}, h("span", {}, r.nom),
+      h("span", {class: "barre"}, h("i", {style: `width:${Math.round(100 * r.n / max)}%`})), h("b", {}, String(r.n))))); };
+  barres($("#par-rub"), data.par_rubrique, r => voir({rub: r.id}));
+  barres($("#par-sys"), data.par_systeme || []);
   $("#dernieres").replaceChildren(...(data.dernieres.length ? data.dernieres.map(d => h("div", {class: "item"}, h("span", {}, d.terme), puce(d.statut)))
     : [h("p", {class: "vide"}, "Aucune fiche pour l’instant. L’import des fiches existantes arrive à la phase 4.")]));
   $("#journal").replaceChildren(...(data.journal.length ? data.journal.map(j => h("div", {class: "item"},
@@ -89,16 +96,18 @@ async function tableau() {
 let attente;
 $("#f-txt").oninput = () => { clearTimeout(attente); attente = setTimeout(() => { page = 0; fiches(); }, 300); };
 $("#f-n").onchange = e => { PAR_PAGE = +e.target.value; page = 0; fiches(); };
-$("#f-rub").onchange = $("#f-st").onchange = () => { page = 0; fiches(); };
+$("#f-rub").onchange = $("#f-st").onchange = $("#f-q").onchange = () => { page = 0; fiches(); };
 $("#prec").onclick = () => { if (page > 0) { page--; fiches(); } };
 $("#suiv").onclick = () => { if ((page + 1) * PAR_PAGE < total) { page++; fiches(); } };
 
 async function fiches() {
-  let q = sb.from("fiches").select("id,terme,type,statut,version,modifie_le,en_ligne", {count: "exact"});
+  let q = sb.from("fiches").select("id,terme,type,statut,version,modifie_le,en_ligne,relu:contenu->relu", {count: "exact"});
   const t = $("#f-txt").value.trim().replace(/[%_,()]/g, " ");
   if (t) q = q.ilike("terme", `%${t}%`);
   if ($("#f-rub").value) q = q.eq("type", $("#f-rub").value);
   if ($("#f-st").value) q = q.eq("statut", $("#f-st").value);
+  if ($("#f-q").value === "relire") q = q.eq("contenu->>relu", "false");
+  if ($("#f-q").value === "sansdef") q = q.or("contenu->>definition.is.null,contenu->>definition.eq.");
   const {data, count, error} = await q.order("modifie_le", {ascending: false}).range(page * PAR_PAGE, page * PAR_PAGE + PAR_PAGE - 1);
   if (error) return info("Erreur : " + error.message, true);
   total = count || 0; ids = data.map(f => f.id);
@@ -111,7 +120,7 @@ async function fiches() {
       h("td", {}, String(f.version)),
       h("td", {}, h("span", {class: "rub"}, RUB[f.type] || f.type)),
       h("td", {}, dateFr(f.modifie_le)),
-      h("td", {}, puce(f.statut))))
+      h("td", {}, puce(f.statut), f.relu === false ? h("span", {class: "puce p-a_verifier"}, "À relire") : null)))
     : [h("tr", {}, h("td", {colspan: 6, class: "vide"}, "Aucune fiche ne correspond à cette recherche."))]));
   majLot();
 }
@@ -132,3 +141,17 @@ async function lot(fn, verbe) {
 }
 $("#b-pub").onclick = () => lot("publier_lot", "Publier");
 $("#b-ret").onclick = () => lot("retirer_lot", "Retirer de DicMed");
+$("#b-rel").onclick = () => lot("marquer_relues", "Marquer comme relues");
+$("#b-del").onclick = async () => {
+  const liste = [...sel];
+  if (!confirm(`Supprimer définitivement ${liste.length} fiche(s) hors ligne, avec leur historique ? Les fiches en ligne ne sont pas touchées.`)) return;
+  let faites = 0;
+  for (let i = 0; i < liste.length; i += 100) {
+    const r = await sb.from("fiches").delete().in("id", liste.slice(i, i + 100)).eq("en_ligne", false).select("id");
+    if (r.error) return info("Suppression interrompue : " + r.error.message, true);
+    faites += r.data.length;
+  }
+  await sb.from("journal").insert({operation: "suppression", details: {nombre: faites}});
+  sel.clear(); info(`${faites} fiche(s) supprimée(s)` + (liste.length > faites ? ` ; ${liste.length - faites} en ligne ignorée(s) : retirez-les d’abord de DicMed.` : "."));
+  fiches();
+};
