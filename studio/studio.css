@@ -76,3 +76,4 @@ button.kpi{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}bu
 .ligne.rang{grid-template-columns:28px 1fr 2fr auto}
 .carte{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}.carte header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ch{font-size:14px}.ch b{color:var(--doux)}
+.figs{display:flex;gap:10px;flex-wrap:wrap}.fig{margin:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.fig img{max-width:140px;max-height:110px;border-radius:8px;border:1px solid var(--bord)}

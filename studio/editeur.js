@@ -1,11 +1,12 @@
 "use strict";
 // DicMed Studio — phase 3 : éditeur de fiches (utilise sb, h, $, STATUTS, puce définis dans studio.js).
 window.Editeur = (function () {
-  const TECH = new Set(["src", "relu", "ordre", "ordre_rubriques"]), CORE = new Set(["id", "terme", "type"]);
+  const TECH = new Set(["src", "relu", "ordre", "ordre_rubriques"]), CORE = new Set(["id", "terme", "type", "illustrations"]);
   const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
   const humaniser = k => k.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
   const kindOf = v => typeof v === "string" ? "text" : (Array.isArray(v) && v.every(x => typeof x === "string")) ? "list" : "json";
   const AIDE = {text: "", list: "Un élément par ligne", json: "Format JSON (avancé)"};
+  let figs = [];
   let rubs = null, cur = null, champs = [], dirty = false, existe = false, timer = null;
   const etat = (t, err) => { const e = $("#e-save"); e.textContent = t || ""; e.className = err ? "err" : "vide"; };
 
@@ -33,9 +34,13 @@ window.Editeur = (function () {
       h("div", {class: "champ"}, h("label", {for: "e-type"}, "Rubrique *"),
         h("select", {id: "e-type", disabled: existe}, ...Object.values(rubs).map(r => h("option", {value: r.id, selected: r.id === cur.type}, r.nom)))),
       ...normaux.map(champ),
+      h("div", {class: "champ"}, h("label", {for: "e-img"}, "Illustrations ", h("small", {}, "— réduites à 1200 px avant l’envoi")), h("div", {id: "e-figs", class: "figs"}),
+        h("input", {id: "e-img", type: "file", accept: "image/jpeg,image/png,image/webp", multiple: true})),
       h("div", {class: "champ"}, h("label", {for: "e-add"}, "Ajouter un champ"),
         h("select", {id: "e-add"}, h("option", {value: ""}, "Choisir…"), ...dispo.map(m => h("option", {value: m.k}, m.label)), h("option", {value: "__autre"}, "Autre champ…"))),
       tech.length ? h("details", {}, h("summary", {}, "Champs techniques (sources, relecture, ordre)"), ...tech.map(champ)) : null);
+    figs = Array.isArray(cur.contenu.illustrations) ? [...cur.contenu.illustrations] : []; rendreFigs();
+    $("#e-img").onchange = ajouterImages;
     $("#e-terme").oninput = () => { if (!existe) $("#e-id").textContent = "Identifiant : " + slug($("#e-terme").value); };
     $("#e-type").onchange = e => { const {c} = lire(); cur.contenu = c; cur.type = e.target.value; cur.terme = $("#e-terme").value; formulaire(); };
     $("#e-add").onchange = e => {
@@ -49,6 +54,29 @@ window.Editeur = (function () {
     $("#e-form").querySelectorAll("input,textarea").forEach(() => 0);
     majApercu();
   }
+  function rendreFigs() {
+    $("#e-figs").replaceChildren(...figs.map(u => h("figure", {class: "fig"}, h("img", {src: u, alt: "Illustration de la fiche"}),
+      h("button", {type: "button", class: "btn ghost", onclick: () => { figs = figs.filter(x => x !== u); rendreFigs(); changer(); }}, "Retirer"))));
+  }
+  async function reduire(f) {
+    const bmp = await createImageBitmap(f), k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise(ok => c.toBlob(ok, "image/webp", 0.82));
+  }
+  async function ajouterImages(e) {
+    const dossier = (existe ? cur.id : slug($("#e-terme").value)) || "divers";
+    for (const f of [...e.target.files]) {
+      etat("Envoi de l’image « " + f.name + " »…");
+      try {
+        const blob = await reduire(f), ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
+        const chemin = `${dossier}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+        const r = await sb.storage.from("illustrations").upload(chemin, blob, {contentType: blob.type, cacheControl: "31536000"});
+        if (r.error) throw r.error;
+        figs.push(sb.storage.from("illustrations").getPublicUrl(chemin).data.publicUrl);
+      } catch (err) { etat("Image non envoyée : " + (err.message || err) + (/bucket|not found/i.test(err.message || "") ? " (exécutez phase11_illustrations.sql)" : ""), true); }
+    }
+    e.target.value = ""; rendreFigs(); changer();
+  }
   function lire() {
     const c = structuredClone(cur.contenu), erreurs = [];
     for (const f of champs) {
@@ -58,6 +86,7 @@ window.Editeur = (function () {
       else if (!v.trim()) delete c[f.k];
       else try { c[f.k] = JSON.parse(v); } catch { f.el.setAttribute("aria-invalid", "true"); erreurs.push(f.label); }
     }
+    figs.length ? c.illustrations = [...figs] : delete c.illustrations;
     return {c, erreurs, terme: $("#e-terme").value.trim()};
   }
   function entete() {
@@ -70,7 +99,7 @@ window.Editeur = (function () {
   function majApercu() {
     if ($("#e-apercu").hidden) return;
     const {c, terme} = lire();
-    $("#e-apercu").replaceChildren(h("h2", {}, terme || "…"), c.latin ? h("p", {class: "vide"}, c.latin) : null,
+    $("#e-apercu").replaceChildren(h("h2", {}, terme || "…"), c.latin ? h("p", {class: "vide"}, c.latin) : null, ...figs.map(u => h("img", {src: u, alt: "", style: "max-width:100%;border-radius:8px"})),
       ...champs.filter(f => !TECH.has(f.k) && f.k !== "latin" && c[f.k] != null).map(f => [h("h3", {}, f.label), corps(c[f.k])]));
   }
   function changer() { dirty = true; etat("Modifications non enregistrées…"); clearTimeout(timer); timer = setTimeout(() => { if ($("#e-terme").value.trim()) enregistrer(null, true); }, 2000); majApercu(); }
@@ -171,5 +200,5 @@ window.Editeur = (function () {
   $("#e-prog-b").onclick = programmer; $("#e-hist-b").onclick = historique; $("#e-pub").onclick = publier; $("#e-dup").onclick = dupliquer; $("#e-sup").onclick = supprimer;
   $("#e-prev").onclick = () => { const a = $("#e-apercu"); a.hidden = !a.hidden; $(".e-grille").classList.toggle("avec", !a.hidden); majApercu(); };
   window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
-  return {ouvrir, quitter};
+  return {ouvrir, quitter, rafraichir: () => { rubs = null; }};
 })();

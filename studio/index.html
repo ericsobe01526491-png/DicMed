@@ -34,19 +34,34 @@ m.textContent=(t&&t.src)?"Fichier introuvable ou bloqué : "+t.src.split("/").po
       <button type="button" data-v="tableau"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Tableau</button>
       <button type="button" data-v="fiches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M9 13h8M9 17h6"/></svg>Fiches</button>
     <button type="button" data-v="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Import</button>
-      <button type="button" data-v="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V10M12 21V3M19 21v-7"/></svg>Stats</button>
-      <button type="button" data-v="contrib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Avis</button>
+      <button type="button" data-v="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V10M12 21V3M19 21v-7"/></svg>Statistiques</button>
+      <button type="button" data-v="contrib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Contributions</button>
+      <button type="button" data-v="rub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM17 13v7M13.5 16.5h7"/></svg>Rubriques</button>
     </aside>
     <main>
       <p id="msg" role="status"></p>
       <section id="v-tableau" hidden>
-        <p class="fil">Studio › <b>Tableau de bord</b></p><h1>Tableau de bord</h1>
+        <p class="fil">Studio › <b>Tableau de bord</b></p><h1>Le dictionnaire en chiffres</h1>
         <div class="kpis" id="kpis"></div>
         <div class="panneau" style="margin-bottom:16px"><h2>Fiches par système</h2><div id="par-sys"></div></div>
         <div class="deux">
           <div class="panneau"><h2>Fiches par rubrique</h2><div id="par-rub"></div></div>
           <div class="panneau"><h2>Dernières modifications</h2><div id="dernieres"></div><h2>Dernières publications</h2><div id="journal"></div></div>
         </div>
+      </section>
+      <section id="v-rub" hidden>
+        <p class="fil">Studio › <b>Rubriques</b></p><h1>Rubriques</h1>
+        <p class="vide">Une rubrique regroupe des fiches du même type (Anatomie, Examens médicaux…). Une nouvelle rubrique apparaît dans DicMed au prochain chargement.</p>
+        <p><button id="r-new" class="btn" type="button">+ Nouvelle rubrique</button></p>
+        <div id="r-form" class="panneau" hidden><form onsubmit="return false" style="display:flex;flex-direction:column;gap:12px">
+          <div class="champ"><label for="r-id">Identifiant <small>— lettres minuscules, chiffres et _ ; définitif</small></label><input id="r-id"></div>
+          <div class="champ"><label for="r-plur">Nom au pluriel (menu de DicMed)</label><input id="r-plur" placeholder="Examens médicaux"></div>
+          <div class="champ"><label for="r-sing">Nom au singulier (étiquette d’une fiche)</label><input id="r-sing" placeholder="Examen médical"></div>
+          <div class="champ"><label for="r-ordre">Ordre d’affichage</label><input id="r-ordre" type="number" value="20"></div>
+          <div class="champ"><label for="r-modele">Champs de la fiche <small>— une ligne par champ : cle | Libellé | text ou list | 100 (100 = proposé d’office)</small></label><textarea id="r-modele" rows="8"></textarea></div>
+          <div class="e-barre"><button id="r-save" class="btn" type="button">Enregistrer la rubrique</button><button id="r-cancel" class="btn ghost" type="button">Annuler</button></div>
+        </form></div>
+        <div class="panneau"><div id="r-liste"></div></div>
       </section>
       <section id="v-stats" hidden>
         <p class="fil">Studio › <b>Statistiques</b></p><h1>Mots les plus lus</h1>
@@ -63,17 +78,17 @@ m.textContent=(t&&t.src)?"Fichier introuvable ou bloqué : "+t.src.split("/").po
         <p class="fil">Studio › <b>Import / Export</b></p><h1>Import / Export</h1>
         <p id="i-msg" class="vide" role="status"></p>
         <div class="panneau"><h2>Importer des fiches (JSON)</h2>
-          <p class="vide">Choisissez termes.json, bio.json ou tout autre fichier de fiches. L’import n’écrase jamais une fiche existante.</p>
+          <p class="vide">Choisissez termes.json, bio.json ou un document Word. Déroulement : choisir le fichier → régler les options → <b>Analyser</b> → <b>Importer</b>. Le Word est converti directement en fiches (brouillons), sans passer par un fichier JSON. L’import n’écrase jamais une fiche existante.</p>
           <input id="i-fic" type="file" accept=".json,.docx,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple aria-label="Fichiers JSON">
           <fieldset id="i-word" hidden><legend>Document Word : une fiche par Titre 1</legend>
             <label>Rubrique <select id="i-rub"></select></label>
-            <label>Catégorie <input id="i-cat" placeholder="obligatoire pour publier"></label>
-            <label>Système <input id="i-sys"></label>
+            <label>Catégorie <input id="i-cat" list="dl-cat" placeholder="obligatoire pour publier"><datalist id="dl-cat"></datalist></label>
+            <label>Système <input id="i-sys" list="dl-sys"><datalist id="dl-sys"></datalist></label>
             <p class="vide">Titre 1 = terme · Titre 2 = nom du champ (ex. Définition) · le texte et les listes en dessous = contenu. Toujours importé en brouillon.</p></fieldset>
           <fieldset><legend>Statut des fiches importées</legend>
             <label><input type="radio" name="i-st" value="publie" checked> Déjà en ligne dans DicMed (migration)</label>
             <label><input type="radio" name="i-st" value="brouillon"> Nouvelles fiches (brouillons)</label></fieldset>
-          <p><button id="i-an" class="btn ghost" type="button">Analyser</button></p>
+          <p><button id="i-an" class="btn" type="button">① Analyser le fichier</button></p>
           <div id="i-res"></div>
           <p><button id="i-go" class="btn" type="button" hidden>Importer</button> <progress id="i-prog" hidden></progress></p>
         </div>

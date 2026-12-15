@@ -47,5 +47,39 @@ window.Admin = (function () {
       c.statut === "EN_ATTENTE" ? h("div", {class: "e-barre"}, motif, h("button", {class: "btn", type: "button", onclick: () => decider("ACCEPTEE")}, "Accepter"), h("button", {class: "btn ghost", type: "button", onclick: () => decider("REFUSEE")}, "Refuser")) : null);
   }
   $("#c-rafr").onclick = contributions;
-  return {statistiques, contributions};
+
+  // ---- Rubriques : création et modification (nom affiché dans DicMed, champs proposés dans l'éditeur)
+  const MODELE_TYPE = "systeme | Système | text | 100\ncategorie | Catégorie | text | 100\nlatin | Nom latin | text | 30\nsynonymes | Synonymes | list | 60\ndefinition | Définition | text | 100";
+  async function rubriques() {
+    info("Chargement…"); $("#r-form").hidden = true;
+    const [r, s] = await Promise.all([sb.from("rubriques").select("*").order("ordre"), sb.rpc("stats_studio")]);
+    if (r.error) return info("Erreur : " + r.error.message, true);
+    info(r.data.length && !("pluriel" in r.data[0]) ? "Exécutez phase9_rubriques.sql dans Supabase pour activer la gestion des noms de rubriques." : "", !("pluriel" in (r.data[0] || {pluriel: 1})));
+    const n = Object.fromEntries(((s.data && s.data.par_rubrique) || []).map(x => [x.id, x.n]));
+    $("#r-liste").replaceChildren(...r.data.map(x => h("div", {class: "item"},
+      h("span", {}, h("b", {}, x.pluriel || x.nom), h("small", {class: "vide"}, ` ${x.id} · ${n[x.id] || 0} fiche(s) · ${(x.modele || []).length} champs`)),
+      h("button", {class: "btn ghost", type: "button", onclick: () => formulaire(x)}, "Modifier"))));
+  }
+  function formulaire(x) {
+    $("#r-form").hidden = false; $("#r-id").value = x ? x.id : ""; $("#r-id").disabled = !!x;
+    $("#r-plur").value = x ? (x.pluriel || x.nom || "") : ""; $("#r-sing").value = x ? (x.singulier || "") : ""; $("#r-ordre").value = x ? x.ordre : 20;
+    $("#r-modele").value = x ? (x.modele || []).map(m => `${m.k} | ${m.label} | ${m.kind} | ${m.p}`).join("\n") : MODELE_TYPE;
+    $("#r-form").scrollIntoView({behavior: "smooth"});
+  }
+  async function sauver() {
+    const id = $("#r-id").value.trim(), plur = $("#r-plur").value.trim(), sing = $("#r-sing").value.trim(), modele = [];
+    if (!/^[a-z0-9_]+$/.test(id)) return info("Identifiant : lettres minuscules, chiffres et _ uniquement.", true);
+    if (!plur || !sing) return info("Renseignez le nom au pluriel et au singulier.", true);
+    for (const l of $("#r-modele").value.split("\n")) {
+      const [k, label, kind = "text", p = "100"] = l.split("|").map(v => v.trim()); if (!k) continue;
+      if (!/^[a-z0-9_]+$/.test(k) || !["text", "list", "json"].includes(kind)) return info(`Ligne invalide : « ${l} » (format : cle | Libellé | text ou list | 100)`, true);
+      modele.push({k, label: label || k, kind, p: +p || 100});
+    }
+    const r = await sb.from("rubriques").upsert({id, nom: plur, pluriel: plur, singulier: sing, ordre: +$("#r-ordre").value || 20, modele});
+    if (r.error) return info("Enregistrement impossible : " + r.error.message, true);
+    await sb.from("journal").insert({operation: "rubrique", details: {id, nombre: 1}});
+    location.reload();
+  }
+  $("#r-new").onclick = () => formulaire(null); $("#r-cancel").onclick = () => { $("#r-form").hidden = true; }; $("#r-save").onclick = sauver;
+  return {statistiques, contributions, rubriques};
 })();

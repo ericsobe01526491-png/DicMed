@@ -12,8 +12,8 @@ function h(tag, attrs = {}, ...kids) {
   return e;
 }
 const STATUTS = {brouillon: "Brouillon", a_verifier: "À vérifier", publie: "Publié", retire: "Retiré"};
-const OPS = {publication: "Publication", retrait: "Retrait", import: "Import", suppression: "Suppression", restauration: "Restauration", relecture: "Relecture", publication_programmee: "Publication programmée"};
-const VUES = ["tableau", "fiches", "editeur", "import", "stats", "contrib"];
+const OPS = {publication: "Publication", retrait: "Retrait", import: "Import", suppression: "Suppression", restauration: "Restauration", relecture: "Relecture", rubrique: "Rubrique", publication_programmee: "Publication programmée"};
+const VUES = ["tableau", "fiches", "editeur", "import", "stats", "contrib", "rub"];
 let PAR_PAGE = 50;
 const RESEAU = "Impossible de joindre Supabase : réseau, VPN ou antivirus. Vous restez connecté, réessayez dans un instant.";
 let RUB = {}, page = 0, total = 0, sel = new Set(), ids = [];
@@ -60,13 +60,13 @@ function vue(n) {
   if (window.Editeur) Editeur.quitter();
   history.replaceState(null, "", "#" + n); info("");
   VUES.forEach(v => { $("#v-" + v).hidden = v !== n; const m = $(`#menu [data-v=${v}]`); if (m) m.classList.toggle("on", v === n); });
-  if (n === "tableau") tableau(); else if (n === "fiches") fiches(); else if (n === "stats") Admin.statistiques(); else if (n === "contrib") Admin.contributions();
+  if (n === "tableau") tableau(); else if (n === "fiches") fiches(); else if (n === "stats") Admin.statistiques(); else if (n === "contrib") Admin.contributions(); else if (n === "rub") Admin.rubriques();
 }
 function route() {
   const hs = location.hash;
   if (hs.startsWith("#fiche/")) return Editeur.ouvrir(decodeURIComponent(hs.slice(7)));
   if (hs === "#nouvelle") return Editeur.ouvrir(null);
-  const v = hs.slice(1); vue(["fiches", "import", "stats", "contrib"].includes(v) ? v : "tableau");
+  const v = hs.slice(1); vue(["fiches", "import", "stats", "contrib", "rub"].includes(v) ? v : "tableau");
 }
 window.addEventListener("hashchange", route);
 

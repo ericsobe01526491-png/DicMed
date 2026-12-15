@@ -23,6 +23,8 @@
   async function analyser() {
     const fichiers = [...$("#i-fic").files];
     if (!fichiers.length) return txt("Choisissez d’abord un ou plusieurs fichiers JSON.", true);
+    if (fichiers.some(f => /\.docx$/i.test(f.name)) && $("#i-rub").value === "__nouvelle") return txt("Choisissez une rubrique pour le document Word.", true);
+    if (fichiers.some(f => /\.docx$/i.test(f.name)) && !$("#i-cat").value.trim()) return txt("Pour un document Word, renseignez d’abord la catégorie (par exemple « Hématologie »).", true);
     $("#i-go").hidden = true; $("#i-res").replaceChildren(); txt("Analyse en cours…");
     try {
       const rub = new Set(((await sb.from("rubriques").select("id")).data || []).map(x => x.id));
@@ -31,6 +33,7 @@
       for (const fic of fichiers) {
         let json; try { json = /\.docx$/i.test(fic.name) ? {termes: await depuisWord(fic)} : JSON.parse(await lireFichier(fic)); } catch (e) { illisibles.push(fic.name + (e.message ? " (" + e.message + ")" : "")); continue; }
         const liste = Array.isArray(json) ? json : json.termes || json.fiches;
+        if (Array.isArray(liste) && !liste.length && liste.apercu) { illisibles.push(`${fic.name} : aucune fiche reconnue. Début du document : « ${liste.apercu.join(" ¶ ").slice(0, 300)} »`); continue; }
         if (!Array.isArray(liste)) { illisibles.push(fic.name + " (aucune liste « termes » ou « fiches »)"); continue; }
         const date = json.genere_le ? new Date(json.genere_le).toISOString() : new Date().toISOString();
         for (const f of liste) {
@@ -57,7 +60,7 @@
         erreurs.length ? h("details", {}, h("summary", {}, "Voir les fiches invalides"), ...erreurs.slice(0, 30).map(e => h("p", {}, `${e.fiche} : ${e.motif}`))) : null,
         doublons.length ? h("details", {}, h("summary", {}, "Voir les doublons"), h("p", {}, doublons.slice(0, 30).join(", "))) : null);
       txt(ok.length ? "Vérifiez le bilan, puis lancez l’import." : "Rien à importer.");
-      $("#i-go").hidden = !ok.length; $("#i-go").textContent = `Importer ${ok.length} fiche(s)`;
+      $("#i-go").hidden = !ok.length; $("#i-go").textContent = `② Importer ${ok.length} fiche(s)`; if (ok.length) $("#i-go").scrollIntoView({behavior: "smooth", block: "center"});
     } catch (e) { txt("Analyse impossible : " + (e.message || e), true); }
   }
 
@@ -119,12 +122,13 @@
     for (const el of doc.body.children) {
       const t = el.textContent.replace(/\s+/g, " ").trim(), tag = el.tagName, liste = tag === "UL" || tag === "OL";
       if (tag === "TABLE" || !t) { b = null; continue; }
-      const m = liste ? null : t.match(/^(\d+)\.\s*(.*)$/);
-      if (m && +m[1] === 1 && /^nom/i.test(m[2])) { b = {titre: prec, champs: []}; brutes.push(b); n = 0; }
-      if (b && m && +m[1] === n + 1) {
-        n++; let lib = m[2], val = ""; const i = lib.indexOf(":");
-        if (i >= 0) { val = lib.slice(i + 1).trim(); lib = lib.slice(0, i).trim(); }
-        c = {lib, lignes: val ? [val] : [], liste: false}; b.champs.push(c);
+      const m = liste ? null : t.match(/^(\d+)[.)]\s*(.*)$/), corps = m ? m[2] : t;
+      const lab = liste ? null : corps.match(/^([^:：]{2,60}?)\s*[:：]\s*(.*)$/);
+      const debut = !liste && /^(nom|terme|mot|titre)\b/i.test(corps) && (m ? +m[1] === 1 : !!lab);
+      if (debut) { b = {titre: prec, champs: []}; brutes.push(b); n = 0; }
+      const champ = b && !liste && ((m && +m[1] === n + 1) || (!m && lab && lab[1].split(/\s+/).length <= 5 && /^[A-ZÀ-ÝÉ]/.test(lab[1])));
+      if (champ) {
+        n++; c = {lib: (lab ? lab[1] : corps).trim(), lignes: lab && lab[2].trim() ? [lab[2].trim()] : [], liste: false}; b.champs.push(c);
       } else if (b && c) { liste ? (c.lignes.push(...[...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean)), c.liste = true) : c.lignes.push(t); }
       if (!liste) prec = t;
     }
@@ -132,7 +136,7 @@
       const f = {type: rubId, categorie: cat, ...(sys ? {systeme: sys} : {})}, ordre = [];
       for (const c of b.champs) {
         const nl = norm(c.lib);
-        if (/^nom( du parametre biologique)?$/.test(nl)) { f.terme = c.lignes.join(" ").replace(/[.\s]+$/, ""); continue; }
+        if (/^(nom|terme|mot|titre)( du parametre biologique)?$/.test(nl)) { f.terme = c.lignes.join(" ").replace(/[.\s]+$/, ""); continue; }
         const {k, kind} = cle(c.lib); if (!k || !c.lignes.length) continue;
         const genre = kind || (c.liste ? "list" : "text");
         if (genre === "list") f[k] = c.lignes.flatMap(l => c.liste ? [l] : l.split(";")).map(l => l.trim().replace(k === "synonymes" ? /\.$/ : /$^/, "")).filter(Boolean);
@@ -171,18 +175,46 @@
   async function chargerRubriques() {
     const r = await sb.from("rubriques").select("id,nom,modele").order("ordre"); RUBM = {};
     (r.data || []).forEach(x => RUBM[x.id] = x.modele || []);
-    $("#i-rub").replaceChildren(...(r.data || []).map(x => h("option", {value: x.id}, x.nom)));
+    $("#i-rub").replaceChildren(...(r.data || []).map(x => h("option", {value: x.id}, x.pluriel || x.nom)), h("option", {value: "__nouvelle"}, "➕ Nouvelle rubrique…"));
+    for (const [champ, dl] of [["categorie", "#dl-cat"], ["systeme", "#dl-sys"]]) {   // propose les valeurs déjà utilisées
+      const v = await sb.rpc("valeurs_champ", {nom: champ});
+      if (!v.error) $(dl).replaceChildren(...(v.data || []).map(x => h("option", {value: x})));
+    }
   }
+  let rubPrec = "";
+  async function nouvelleRubrique() {
+    const plur = (prompt("Nom de la nouvelle rubrique, au pluriel (ex. Examens médicaux) :") || "").trim();
+    if (!plur) return false;
+    const sing = (prompt("Nom au singulier (ex. Examen médical) :", plur) || "").trim() || plur;
+    const id = slug(plur).replace(/-/g, "_");
+    if (!id) { txt("Nom de rubrique invalide.", true); return false; }
+    if (!RUBM[id]) {
+      const modele = [["systeme", "Système", "text", 100], ["categorie", "Catégorie", "text", 100], ["latin", "Nom latin", "text", 30], ["synonymes", "Synonymes", "list", 60], ["definition", "Définition", "text", 100]]
+        .map(([k, label, kind, p]) => ({k, label, kind, p}));
+      const r = await sb.from("rubriques").insert({id, nom: plur, pluriel: plur, singulier: sing, ordre: 20 + Object.keys(RUBM).length, modele});
+      if (r.error) { txt("Création impossible : " + r.error.message + (/pluriel|singulier/.test(r.error.message) ? " (exécutez phase9_rubriques.sql dans Supabase)" : ""), true); return false; }
+      RUBM[id] = modele; RUB[id] = plur;
+      $("#f-rub").append(h("option", {value: id}, plur)); if (window.Editeur) Editeur.rafraichir();
+      $("#i-rub").insertBefore(h("option", {value: id}, plur), $("#i-rub").lastChild);
+      txt(`Rubrique « ${plur} » créée. Vous pourrez ajuster ses champs dans le menu Rubriques.`);
+    }
+    $("#i-rub").value = id; return true;
+  }
+  $("#i-rub").onchange = async e => { if (e.target.value === "__nouvelle") { if (!await nouvelleRubrique()) e.target.value = rubPrec; } rubPrec = e.target.value; };
   async function depuisWord(fic) {
     await chargerMammoth(); if (!RUBM) await chargerRubriques();
     const r = await mammoth.convertToHtml({arrayBuffer: await fic.arrayBuffer()},
       {ignoreEmptyParagraphs: false, styleMap: ["p[style-name='Titre 1'] => h1:fresh", "p[style-name='Titre 2'] => h2:fresh", "p[style-name='Titre 3'] => h3:fresh"]});
     const rub = $("#i-rub").value;
-    return construire(new DOMParser().parseFromString(r.value, "text/html"), rub, $("#i-cat").value.trim(), $("#i-sys").value.trim(), RUBM[rub] || []);
+    const doc = new DOMParser().parseFromString(r.value, "text/html");
+    const fiches = construire(doc, rub, $("#i-cat").value.trim(), $("#i-sys").value.trim(), RUBM[rub] || []);
+    fiches.apercu = [...doc.body.children].map(e => e.textContent.trim()).filter(Boolean).slice(0, 8);
+    return fiches;
   }
   $("#i-fic").onchange = () => {
     const w = [...$("#i-fic").files].some(f => /\.docx$/i.test(f.name)); $("#i-word").hidden = !w;
     if (w && !RUBM) chargerRubriques();
+    if ($("#i-fic").files.length) { txt(w ? "Fichier choisi. Réglez la rubrique et la catégorie ci-dessus, puis cliquez sur « Analyser le fichier »." : "Fichier choisi. Cliquez sur « Analyser le fichier »."); $("#i-an").scrollIntoView({behavior: "smooth", block: "center"}); }
   };
   window.__construireWord = construire;
 
