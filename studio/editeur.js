@@ -6,6 +6,11 @@ window.Editeur = (function () {
   const humaniser = k => k.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
   const kindOf = v => typeof v === "string" ? "text" : (Array.isArray(v) && v.every(x => typeof x === "string")) ? "list" : "json";
   const AIDE = {text: "", list: "Un élément par ligne", json: "Format JSON (avancé)"};
+  // Même ordre et mêmes titres que la fiche du site (app.js)
+  const LABELS = {nom_medical:"Nom médical", etymologie:"Étymologie", situation_anatomique:"Situation anatomique", classification:"Classification", morphologie_generale:"Morphologie générale", orientation_anatomique:"Orientation anatomique", description_anatomique:"Description anatomique", structure_interne:"Structure interne", composition:"Composition", ossification:"Ossification", articulations:"Articulations", insertions_musculaires:"Insertions musculaires", insertions_ligamentaires:"Insertions ligamentaires", nature:"Nature", definition_situation_anatomique:"Situation", fonction:"Fonction", localisation:"Localisation", origine:"Origine", insertion:"Insertion", trajet_rapports_anatomiques:"Trajet et rapports", innervation:"Innervation", vascularisation:"Vascularisation", terminaison:"Terminaison", synergie_antagonisme:"Synergie et antagonisme", variations_anatomiques:"Variations anatomiques", rapports:"Rapports", fonctions:"Fonctions", fractures:"Fractures", abreviation:"Abréviation", nature_chimique:"Nature chimique", glande_ou_organe_producteur:"Producteur", cellules_productrices:"Cellules productrices", explication_medicale:"Explication médicale", contexte_utilisation:"Contexte d’utilisation", synonyme_officiel:"Synonyme ou terme officiel", mecanisme_physiologique:"Mécanisme physiologique", facteurs_declenchants:"Facteurs déclenchants", regulation:"Régulation", role_organisme:"Rôle dans l’organisme", role_physiologique:"Rôle physiologique", origine_production:"Origine et production", valeurs_reference:"Valeurs de référence", facteurs_influencant:"Facteurs influençant les valeurs", causes_augmentation:"Causes d’augmentation", causes_diminution:"Causes de diminution", signes_cliniques_variations:"Signes et manifestations cliniques", methodes_dosage:"Méthodes de dosage", interet_diagnostique:"Intérêt diagnostique", consequences_variations:"Conséquences des variations", prise_en_charge_anomalies:"Prise en charge des anomalies", caracteristiques_biologiques:"Caractéristiques biologiques", antigenes:"Antigènes", anticorps:"Anticorps", genetique_heredite:"Génétique et hérédité", repartition:"Répartition", compatibilite_transfusionnelle:"Compatibilité transfusionnelle", incompatibilite_immunologique:"Incompatibilité immunologique", examens_biologiques:"Examens biologiques", importance_clinique:"Importance clinique", particularites:"Particularités", classification:"Classification", etiologie:"Étiologie", agent_pathogene:"Agent pathogène", physiopathologie:"Physiopathologie", facteurs_risque:"Facteurs de risque", epidemiologie:"Épidémiologie", mode_transmission:"Mode de transmission", periode_incubation:"Période d’incubation", mode_survenue:"Mode de survenue", delai_apparition:"Délai d’apparition", signes_fonctionnels:"Signes fonctionnels", signes_physiques:"Signes physiques", examens_complementaires:"Examens complémentaires", diagnostic_positif:"Diagnostic positif", diagnostic_differentiel:"Diagnostic différentiel", evolution:"Évolution", complications:"Complications", traitement_medical:"Traitement médical", traitement_chirurgical:"Traitement chirurgical", pronostic:"Pronostic", prevention:"Prévention", anomalies_associees:"Anomalies associées", etude_clinique:"Étude clinique", causes_agent_pathogene:"Causes", traitement:"Traitement", pathologies:"Pathologies associées", famille:"Famille botanique", partie_utilisee:"Partie utilisée", composition_nutritionnelle:"Composition nutritionnelle", proprietes_etudiees:"Propriétés étudiées", utilisations_traditionnelles:"Utilisations traditionnelles", interets_physiologiques:"Intérêts physiologiques", mode_consommation:"Mode de consommation", precautions:"Précautions et contre-indications", sources:"Sources indiquées (à vérifier)",absorption_metabolisme:"Absorption et métabolisme",besoins_nutritionnels:"Besoins nutritionnels",carence:"Carence vitaminique",carence_causes_et_facteurs_de_risque:"Carence : causes et facteurs de risque",carence_complications:"Carence : complications",carence_diagnostic:"Carence : diagnostic",carence_manifestations_cliniques:"Carence : manifestations cliniques",carence_prevention_et_prise_en_charge:"Carence : prévention et prise en charge",correspondance_fiches:"Correspondance avec les fiches individuelles",exces_toxicite:"Excès et toxicité",exces_toxicite_causes:"Excès et toxicité : causes",exces_toxicite_complications:"Excès et toxicité : complications",exces_toxicite_manifestations_cliniques:"Excès et toxicité : manifestations cliniques",exces_toxicite_prevention:"Excès et toxicité : prévention",identification:"Identification",interet_clinique:"Intérêt clinique",organes_presents:"Organes présents dans les régions",organisation_anatomique:"Organisation anatomique",regions_et_structures:"Principales régions et structures",reperes_anatomiques:"Repères anatomiques",roles_fonctions:"Rôles et fonctions biologiques",roles_fonctions_croissance_et_developpement:"Rôles et fonctions : croissance et développement",roles_fonctions_maintien_des_tissus_epitheliaux:"Rôles et fonctions : maintien des tissus épithéliaux",roles_fonctions_reproduction:"Rôles et fonctions : reproduction",roles_fonctions_systeme_immunitaire:"Rôles et fonctions : système immunitaire",roles_fonctions_vision:"Rôles et fonctions : vision",sources_alimentaires:"Sources alimentaires",supplementation:"Supplémentation",supplementation_formes_disponibles:"Supplémentation : formes disponibles",supplementation_indications_medicales:"Supplémentation : indications médicales",supplementation_interactions_medicamenteuses:"Supplémentation : interactions médicamenteuses",supplementation_precautions_d_utilisation:"Supplémentation : précautions d'utilisation",termes_associes:"Termes médicaux associés", formes_presentations:"Formes et présentations", mecanisme_action:"Mécanisme d’action", proprietes_pharmacologiques:"Propriétés pharmacologiques", indications:"Indications thérapeutiques", posologie:"Posologie et administration", modalites_administration:"Modalités d’administration", pharmacocinetique:"Pharmacocinétique", contre_indications:"Contre-indications", precautions_emploi:"Précautions d’emploi", effets_indesirables:"Effets indésirables", interactions_medicamenteuses:"Interactions médicamenteuses", grossesse_allaitement:"Grossesse et allaitement", enfant_personne_agee:"Enfant et personne âgée", populations_particulieres:"Populations particulières", surdosage:"Surdosage et intoxication", surveillance:"Surveillance clinique et biologique", conservation:"Conservation", conseils_utilisation:"Conseils d’utilisation et conservation", statut_reglementaire:"Statut réglementaire", utilisation_pratique:"Utilisation pratique", sources_scientifiques:"Sources scientifiques", morphologie:"Morphologie", reservoir:"Réservoir", transmission:"Transmission", maladies_provoquees:"Maladies provoquées", symptomes:"Symptômes", diagnostic:"Diagnostic", manifestations_cliniques:"Manifestations cliniques", causes_possibles:"Causes possibles", signes_associes:"Signes associés", evaluation_clinique:"Évaluation clinique", prise_en_charge_generale:"Prise en charge générale", signes_de_gravite:"Complications ou signes de gravité", organes_impliques:"Organes impliqués", pourquoi:"Pourquoi cela se produit-il ?", signification:"À quoi cela correspond-il ?", autres_questions:"Autres questions", que_faire:"Que faire ?", quand_sinquieter:"Quand faut-il s’inquiéter ?"};
+  // Champs dont la place est fixe sur le site ; tous les autres sont déplaçables
+  const FIXES = ["categorie", "systeme", "groupe", "latin", "synonymes", "nature", "definition", "resume"];
+  const mobile = k => !FIXES.includes(k) && !TECH.has(k);
   let figs = [];
   let rubs = null, cur = null, champs = [], dirty = false, existe = false, timer = null;
   const etat = (t, err) => { const e = $("#e-save"); e.textContent = t || ""; e.className = err ? "err" : "vide"; };
@@ -15,30 +20,77 @@ window.Editeur = (function () {
     const modele = (rubs[cur.type] && rubs[cur.type].modele) || [], vus = new Set(), out = [];
     const ajoute = (k, label, kind) => { if (!vus.has(k)) { vus.add(k); out.push({k, label, kind}); } };
     modele.filter(m => !CORE.has(m.k) && !TECH.has(m.k) && ((m.k in cur.contenu) || (!existe && m.p >= 25))).forEach(m => ajoute(m.k, m.label, m.kind));
-    Object.keys(cur.contenu).filter(k => !CORE.has(k)).forEach(k => ajoute(k, (modele.find(m => m.k === k) || {}).label || humaniser(k), kindOf(cur.contenu[k])));
-    return out;
+    Object.keys(cur.contenu).filter(k => !CORE.has(k) && k !== "ordre_rubriques").forEach(k => ajoute(k, (modele.find(m => m.k === k) || {}).label || LABELS[k] || humaniser(k), kindOf(cur.contenu[k])));
+    const ordre = [].concat(cur.contenu.ordre_rubriques || []);
+    const base = [...ordre, ...Object.keys(LABELS).filter(k => !ordre.includes(k))];
+    const rang = f => { const i = base.indexOf(f.k); return i < 0 ? base.length : i; };
+    return out.sort((x, y) => rang(x) - rang(y));
   }
   function champ(f) {
     const requis = f.k === "categorie" || (f.k === "systeme" && cur.type !== "bio");
     f.el = h("textarea", {id: "c-" + f.k, rows: f.kind === "text" ? 4 : 3}); f.el.value = texte(cur.contenu[f.k], f.kind);
-    return h("div", {class: "champ"}, h("label", {for: "c-" + f.k}, f.label + (requis ? " *" : ""), AIDE[f.kind] ? h("small", {}, " — " + AIDE[f.kind]) : null), f.el);
+    const fixe = f.k === "categorie" || f.k === "systeme" || TECH.has(f.k);
+    f.outils = fixe ? null : h("div", {class: "outils-champ"},
+      mobile(f.k) ? h("button", {type: "button", title: "Monter", "aria-label": "Monter " + f.label, onclick: () => monter(f, -1)}, "↑") : null,
+      mobile(f.k) ? h("button", {type: "button", title: "Descendre", "aria-label": "Descendre " + f.label, onclick: () => monter(f, 1)}, "↓") : null,
+      f.kind !== "json" ? (f.vers = h("select", {"aria-label": "Déplacer le texte de " + f.label, onchange: e => transferer(f, e.target.value)})) : null);
+    return f.bloc = h("div", {class: "champ"}, h("div", {class: "champ-tete"}, h("label", {for: "c-" + f.k}, f.label + (requis ? " *" : ""), AIDE[f.kind] ? h("small", {}, " — " + AIDE[f.kind]) : null), f.outils), f.el);
+  }
+  // Replace les champs à l'écran (fixes d'abord, comme sur le site) et met à jour les menus « Déplacer vers »
+  function ranger() {
+    const place = f => TECH.has(f.k) ? 99 : mobile(f.k) ? FIXES.length : FIXES.indexOf(f.k);
+    champs.sort((x, y) => place(x) - place(y));
+    const modele = (rubs[cur.type] && rubs[cur.type].modele) || [];
+    const cibles = new Map([["definition", "Définition"]]);
+    modele.forEach(m => cibles.set(m.k, m.label));
+    champs.forEach(f => cibles.set(f.k, f.label));
+    for (const f of champs) {
+      if (TECH.has(f.k)) continue;
+      $("#e-champs").append(f.bloc);
+      if (f.vers) f.vers.replaceChildren(h("option", {value: ""}, "Déplacer le texte vers…"),
+        ...[...cibles].filter(([k]) => k !== f.k && k !== "categorie" && k !== "systeme" && !CORE.has(k) && !TECH.has(k)).map(([k, l]) => h("option", {value: k}, l)));
+    }
+  }
+  function monter(f, sens) {
+    const m = champs.filter(x => mobile(x.k)), autre = m[m.indexOf(f) + sens];
+    if (!autre) return;
+    const i = champs.indexOf(f), j = champs.indexOf(autre);
+    [champs[i], champs[j]] = [champs[j], champs[i]];
+    ranger(); changer();
+  }
+  function creer(k, label, kind) {
+    const f = {k, label, kind}; champs.push(f); champ(f); ranger(); return f;
+  }
+  function transferer(source, k) {
+    const texteSource = source.el.value.trim();
+    if (!k) return;
+    if (!texteSource) { source.vers.value = ""; return etat("Ce champ est vide : rien à déplacer.", true); }
+    const m = ((rubs[cur.type] && rubs[cur.type].modele) || []).find(x => x.k === k);
+    const cible = champs.find(x => x.k === k) || creer(k, k === "definition" ? "Définition" : (m && m.label) || LABELS[k] || humaniser(k), k === "definition" ? "text" : (m && m.kind) || source.kind);
+    if (cible.kind === "json") { source.vers.value = ""; return; }
+    const deja = cible.el.value.trim();
+    cible.el.value = deja ? deja + "\n" + texteSource : texteSource;
+    champs.splice(champs.indexOf(source), 1); source.bloc.remove(); delete cur.contenu[source.k];
+    ranger(); changer(); cible.el.focus();
+    etat("Texte déplacé de « " + source.label + " » vers « " + cible.label + " ».");
   }
   function formulaire() {
     champs = liste();
     const modele = (rubs[cur.type] && rubs[cur.type].modele) || [], deja = new Set(champs.map(f => f.k));
-    const dispo = modele.filter(m => !CORE.has(m.k) && !deja.has(m.k));
+    const dispo = [...(modele.some(m => m.k === "definition") ? [] : [{k: "definition", label: "Définition", kind: "text"}]), ...modele].filter(m => !CORE.has(m.k) && !TECH.has(m.k) && !deja.has(m.k));
     const normaux = champs.filter(f => !TECH.has(f.k)), tech = champs.filter(f => TECH.has(f.k));
     const id = h("span", {id: "e-id", class: "vide"}, existe ? "Identifiant : " + cur.id : "");
     $("#e-form").replaceChildren(
       h("div", {class: "champ"}, h("label", {for: "e-terme"}, "Terme *"), h("input", {id: "e-terme", value: cur.terme || "", autocomplete: "off"}), id),
       h("div", {class: "champ"}, h("label", {for: "e-type"}, "Rubrique *"),
         h("select", {id: "e-type", disabled: existe}, ...Object.values(rubs).map(r => h("option", {value: r.id, selected: r.id === cur.type}, r.nom)))),
-      ...normaux.map(champ),
+      h("div", {id: "e-champs"}),
       h("div", {class: "champ"}, h("label", {for: "e-img"}, "Illustrations ", h("small", {}, "— réduites à 1200 px avant l’envoi")), h("div", {id: "e-figs", class: "figs"}),
         h("input", {id: "e-img", type: "file", accept: "image/jpeg,image/png,image/webp", multiple: true})),
       h("div", {class: "champ"}, h("label", {for: "e-add"}, "Ajouter un champ"),
         h("select", {id: "e-add"}, h("option", {value: ""}, "Choisir…"), ...dispo.map(m => h("option", {value: m.k}, m.label)), h("option", {value: "__autre"}, "Autre champ…"))),
       tech.length ? h("details", {}, h("summary", {}, "Champs techniques (sources, relecture, ordre)"), ...tech.map(champ)) : null);
+    normaux.forEach(champ); ranger();
     figs = Array.isArray(cur.contenu.illustrations) ? [...cur.contenu.illustrations] : []; rendreFigs();
     $("#e-img").onchange = ajouterImages;
     $("#e-terme").oninput = () => { if (!existe) $("#e-id").textContent = "Identifiant : " + slug($("#e-terme").value); };
@@ -48,10 +100,8 @@ window.Editeur = (function () {
       const m = dispo.find(x => x.k === k);
       if (k === "__autre") { k = slug(prompt("Nom du champ (lettres minuscules, sans accents) :") || "").replace(/-/g, "_"); if (!k) { e.target.value = ""; return; } }
       if (champs.some(f => f.k === k)) { e.target.value = ""; return; }
-      const f = {k, label: m ? m.label : humaniser(k), kind: m ? m.kind : "text"}; champs.push(f);
-      e.target.parentNode.before(champ(f)); e.target.value = ""; f.el.focus(); changer();
+      e.target.value = ""; creer(k, m ? m.label : LABELS[k] || humaniser(k), m ? m.kind : "text").el.focus(); changer();
     };
-    $("#e-form").querySelectorAll("input,textarea").forEach(() => 0);
     majApercu();
   }
   function rendreFigs() {
@@ -86,6 +136,8 @@ window.Editeur = (function () {
       else if (!v.trim()) delete c[f.k];
       else try { c[f.k] = JSON.parse(v); } catch { f.el.setAttribute("aria-invalid", "true"); erreurs.push(f.label); }
     }
+    const ordre = champs.filter(f => mobile(f.k) && f.kind !== "json" && c[f.k] != null).map(f => f.k);
+    ordre.length ? c.ordre_rubriques = ordre : delete c.ordre_rubriques;
     figs.length ? c.illustrations = [...figs] : delete c.illustrations;
     return {c, erreurs, terme: $("#e-terme").value.trim()};
   }
@@ -98,9 +150,18 @@ window.Editeur = (function () {
   function corps(v) { return typeof v === "string" ? h("p", {}, v) : kindOf(v) === "list" ? h("ul", {}, ...v.map(x => h("li", {}, x))) : h("pre", {}, JSON.stringify(v, null, 1)); }
   function majApercu() {
     if ($("#e-apercu").hidden) return;
-    const {c, terme} = lire();
-    $("#e-apercu").replaceChildren(h("h2", {}, terme || "…"), c.latin ? h("p", {class: "vide"}, c.latin) : null, ...figs.map(u => h("img", {src: u, alt: "", style: "max-width:100%;border-radius:8px"})),
-      ...champs.filter(f => !TECH.has(f.k) && f.k !== "latin" && c[f.k] != null).map(f => [h("h3", {}, f.label), corps(c[f.k])]));
+    const {c, terme} = lire(), rub = rubs[$("#e-type").value];
+    $("#e-apercu").replaceChildren(...[
+      h("p", {class: "ap-etiq"}, "Aperçu de la fiche"),
+      h("p", {}, h("span", {class: "rub"}, rub ? rub.nom : ""), c.systeme ? " " + c.systeme : ""),
+      h("h2", {}, terme || "Terme à saisir"),
+      c.latin ? h("p", {class: "vide"}, h("i", {}, c.latin)) : null,
+      c.synonymes ? h("p", {class: "vide"}, "Aussi : " + [].concat(c.synonymes).join(", ")) : null,
+      c.nature ? h("p", {}, "Nature : " + [].concat(c.nature).join(", ")) : null,
+      c.definition ? h("p", {class: "ap-def"}, [].concat(c.definition).join(" ")) : h("p", {class: "ap-manque"}, "Pas encore de définition"),
+      ...figs.map(u => h("img", {src: u, alt: "Illustration", style: "max-width:100%;border-radius:8px"})),
+      ...(c.ordre_rubriques || []).map(k => h("section", {}, h("h3", {}, (champs.find(f => f.k === k) || {}).label), corps(c[k]))),
+      c.categorie ? h("p", {class: "vide"}, "Catégorie : " + c.categorie) : null].filter(Boolean));
   }
   function changer() { dirty = true; etat("Modifications non enregistrées…"); clearTimeout(timer); timer = setTimeout(() => { if ($("#e-terme").value.trim()) enregistrer(null, true); }, 2000); majApercu(); }
 
@@ -169,7 +230,7 @@ window.Editeur = (function () {
       if (r.error || !r.data) { location.hash = "#fiches"; return info("Fiche introuvable.", true); }
       cur = r.data; existe = true;
     } else { cur = {type: Object.keys(rubs)[0] || "jargon", terme: "", contenu: {}, statut: "brouillon", version: 1}; existe = false; }
-    dirty = false; formulaire(); $("#e-prog").value = localeISO(cur.publication_prevue); entete(); etat("");
+    dirty = false; $("#e-apercu").hidden = false; $(".e-grille").classList.add("avec"); formulaire(); $("#e-prog").value = localeISO(cur.publication_prevue); entete(); etat("");
   }
 
   async function historique() {
@@ -194,7 +255,7 @@ window.Editeur = (function () {
     await sb.from("journal").insert({operation: "restauration", details: {id: cur.id, version: v.version, nombre: 1}});
     dirty = false; await ouvrir(cur.id); etat("Version " + v.version + " restaurée. Pensez à la publier si nécessaire.");
   }
-  $("#e-form").addEventListener("input", e => { if (e.target.id !== "e-add") changer(); });
+  $("#e-form").addEventListener("input", e => { if (e.target.id !== "e-add" && !e.target.closest(".outils-champ")) changer(); });
   $("#e-save-b").onclick = () => enregistrer();
   $("#e-verif").onclick = () => enregistrer("a_verifier");
   $("#e-prog-b").onclick = programmer; $("#e-hist-b").onclick = historique; $("#e-pub").onclick = publier; $("#e-dup").onclick = dupliquer; $("#e-sup").onclick = supprimer;

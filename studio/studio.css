@@ -77,3 +77,12 @@ button.kpi{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}bu
 .carte{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}.carte header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ch{font-size:14px}.ch b{color:var(--doux)}
 .figs{display:flex;gap:10px;flex-wrap:wrap}.fig{margin:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.fig img{max-width:140px;max-height:110px;border-radius:8px;border:1px solid var(--bord)}
+
+#e-champs{display:flex;flex-direction:column;gap:14px}
+.champ-tete{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.outils-champ{display:flex;gap:4px}.outils-champ button,.outils-champ select{height:32px;border:1px solid var(--bord);border-radius:8px;background:#fff;color:var(--bleu);cursor:pointer;font-size:13px}
+.outils-champ button{width:34px}.outils-champ select{max-width:200px;padding:0 6px}
+.e-grille{align-items:start}
+#e-apercu{max-height:calc(100vh - 24px);overflow:auto;overflow-wrap:anywhere;white-space:pre-line}
+#e-apercu h2{font-size:24px;margin:6px 0}
+.ap-etiq{font-size:12px;color:var(--doux)}.ap-def{font-size:17px}.ap-manque{color:#8A4B00;font-style:italic}
