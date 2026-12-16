@@ -115,7 +115,21 @@
   const slug = s => norm(s).replace(/ /g, "-").slice(0, 80);
   let RUBM = null;
   const SANS_PUCE = ["synonymes", "nature", "categorie", "systeme", "latin"];
-  const puces = el => [...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean).map((t, i) => (el.tagName === "OL" ? (i + 1) + ". " : "• ") + t);
+  // Texte propre à une puce (sans ses sous-puces, lues à leur tour)
+  const texteLi = li => { const c = li.cloneNode(true); c.querySelectorAll("ul,ol").forEach(x => x.remove()); c.querySelectorAll("br").forEach(x => x.replaceWith(" ")); return c.textContent.trim(); };
+  const puces = el => [...el.querySelectorAll("li")].map(li => [li, texteLi(li)]).filter(x => x[1]).map(([li, t]) => (li.parentNode.tagName === "OL" ? ([...li.parentNode.children].indexOf(li) + 1) + ". " : "• ") + t);
+  // Puces tapées à la main (•, ●, ➢, -…) et retours à la ligne (Maj + Entrée) : une ligne = un paragraphe
+  const PUCE = /^\s*(?:[•●○◦▪▫■□‣⁃∙·➢➤►✓✔❖\uF0B7\uF0A7\uF0D8\uF0FC]\s*|[-–—*]\s+)/;
+  function preparer(doc) {
+    for (const el of [...doc.body.children]) {
+      if (el.tagName === "TABLE") { el.querySelectorAll("br,p + p").forEach(x => x.tagName === "BR" ? x.replaceWith(" ") : x.prepend(" ")); continue; }
+      if (el.tagName !== "P" || !(el.querySelector("br") || PUCE.test(el.textContent))) continue;
+      el.querySelectorAll("br").forEach(x => x.replaceWith("\n"));
+      const lignes = el.textContent.split("\n").filter(l => l.trim());
+      el.replaceWith(...lignes.map(l => { const p = doc.createElement("p"); p.textContent = l.replace(PUCE, "• "); return p; }));
+    }
+    return doc;
+  }
   const rangs = el => [...el.querySelectorAll("tr")].map(tr => "| " + [...tr.children].map(td => td.textContent.replace(/[|\s]+/g, " ").trim()).join(" | ") + " |");
   // Mode « numéroté » : « 1. Nom : … », « 2. Synonymes : … » (chaque fiche commence par « 1. Nom… », une ligne vide la termine)
   const SKIP = new Set(["id", "ordre_rubriques", "terme", "latin", "type", "systeme", "categorie", "resume", "synonymes", "definition", "nature", "src", "groupe", "ordre", "relu"]);
@@ -212,7 +226,7 @@
     const r = await mammoth.convertToHtml({arrayBuffer: await fic.arrayBuffer()},
       {ignoreEmptyParagraphs: false, styleMap: ["p[style-name='Titre 1'] => h1:fresh", "p[style-name='Titre 2'] => h2:fresh", "p[style-name='Titre 3'] => h3:fresh"]});
     const rub = $("#i-rub").value;
-    const doc = new DOMParser().parseFromString(r.value, "text/html");
+    const doc = preparer(new DOMParser().parseFromString(r.value, "text/html"));
     const fiches = construire(doc, rub, $("#i-cat").value.trim(), $("#i-sys").value.trim(), RUBM[rub] || []);
     fiches.apercu = [...doc.body.children].map(e => e.textContent.trim()).filter(Boolean).slice(0, 8);
     return fiches;
@@ -222,7 +236,7 @@
     if (w && !RUBM) chargerRubriques();
     if ($("#i-fic").files.length) { txt(w ? "Fichier choisi. Réglez la rubrique et la catégorie ci-dessus, puis cliquez sur « Analyser le fichier »." : "Fichier choisi. Cliquez sur « Analyser le fichier »."); $("#i-an").scrollIntoView({behavior: "smooth", block: "center"}); }
   };
-  window.__construireWord = construire;
+  window.__construireWord = construire; window.__preparerWord = preparer;
 
   // ---- Contrôle des doublons (accents, majuscules et ponctuation ignorés ; synonymes compris)
   async function doublons() {
