@@ -38,6 +38,7 @@ window.Editeur = (function () {
         z.value = avant + (avant && !avant.endsWith("\n") ? "\n" : "") + "| Colonne 1 | Colonne 2 |\n| valeur | valeur |" + (apres && !apres.startsWith("\n") ? "\n" : "") + apres;
         z.focus(); changer();
       }}, "+ Tableau") : null,
+      h("button", {type: "button", title: "Supprimer ce champ", "aria-label": "Supprimer " + f.label, onclick: () => supprimerChamp(f)}, "✕"),
       f.kind !== "json" ? (f.vers = h("select", {"aria-label": "Déplacer le texte de " + f.label, onchange: e => transferer(f, e.target.value)})) : null);
     return f.bloc = h("div", {class: "champ"}, h("div", {class: "champ-tete"}, h("label", {for: "c-" + f.k}, f.label + (requis ? " *" : ""), AIDE[f.kind] ? h("small", {}, " — " + AIDE[f.kind]) : null), f.outils), f.el);
   }
@@ -62,6 +63,11 @@ window.Editeur = (function () {
     const i = champs.indexOf(f), j = champs.indexOf(autre);
     [champs[i], champs[j]] = [champs[j], champs[i]];
     ranger(); changer();
+  }
+  function supprimerChamp(f) {
+    if (f.el.value.trim() && !confirm("Supprimer le champ « " + f.label + " » et son texte ?")) return;
+    champs.splice(champs.indexOf(f), 1); f.bloc.remove(); delete cur.contenu[f.k];
+    ranger(); changer(); etat("Champ « " + f.label + " » supprimé.");
   }
   function creer(k, label, kind) {
     const f = {k, label, kind}; champs.push(f); champ(f); ranger(); return f;
