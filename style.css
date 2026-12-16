@@ -282,5 +282,3 @@ body.reflexe .dial-liste svg{background:linear-gradient(135deg,#8a3b00,#d9690f)}
 .par-btn{margin-top:8px;padding:9px 16px;border:1px solid var(--brand);border-radius:12px;background:none;color:var(--brand-d);font-weight:700}
 .par-note{margin:6px 0 0;padding:10px 12px;border-radius:12px;background:var(--note);color:var(--note-ink);font-size:.88rem}
 .par .off{opacity:.5;pointer-events:none}
-
-.tableau{overflow-x:auto;margin:8px 0}.tableau table{border-collapse:collapse;width:100%}.tableau th,.tableau td{border:1px solid rgba(128,128,128,.45);padding:6px 8px;text-align:left;vertical-align:top}

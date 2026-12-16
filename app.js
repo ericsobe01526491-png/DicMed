@@ -14,7 +14,7 @@ function compterVue(f) {
   try { if (sessionStorage.getItem("dicmed_vu_" + f.id)) return; sessionStorage.setItem("dicmed_vu_" + f.id, "1"); } catch {}
   try { dicmedSupabase.from("vues_fiches").insert({fiche_id: f.id, terme: f.terme}).then(() => {}, () => {}); } catch {}
 }
-const VERSION = "20261216a";
+const VERSION = "20261216b";
 const $ = s => document.querySelector(s);
 const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/[’']/g, " ").toLowerCase().trim();
 const store = {
@@ -197,6 +197,19 @@ function figures(f) {
   return l.length > 0 && h("div", {class: "figs", style: "display:flex;flex-direction:column;gap:8px;margin:10px 0"},
     l.map(u => h("img", {src: u, loading: "lazy", alt: "Illustration : " + f.terme, style: "max-width:100%;height:auto;border-radius:10px"})));
 }
+// Vrai seulement si un administrateur est connecté au Studio dans ce navigateur (la base reste protégée par ses règles)
+const estAdmin = (async () => {
+  try {
+    const sb = window.dicmedSupabase;
+    if (!sb || !(await sb.auth.getSession()).data.session) return false;
+    return (await sb.rpc("est_admin")).data === true;
+  } catch (e) { return false; }
+})();
+function boutonModifier(id) {
+  const a = h("a", {class: "ghost", href: "studio/index.html#fiche/" + encodeURIComponent(id), style: "display:none;margin:4px 0;text-decoration:none"}, "✎ Modifier");
+  estAdmin.then(ok => { if (ok) a.style.display = "inline-block"; });
+  return a;
+}
 function openFiche(id) {
   const f = byId.get(id);
   if (!f) return;
@@ -208,6 +221,7 @@ function openFiche(id) {
       h("span", {class: "badge t-" + f.type}, SING[f.type]), h("span", {class: "sys"}, f.systeme),
       h("button", {class: "icon x", type: "button", "aria-label": "Fermer", onclick: () => dlg.close()}, "✕")),
     h("h2", {}, f.terme),
+    boutonModifier(f.id),
     f.latin && h("p", {class: "latin"}, f.latin),
     f.synonymes && h("p", {class: "syn"}, "Aussi : " + [].concat(f.synonymes).join(", ")),
     f.nature && h("p", {class: "pill"}, "Nature : " + f.nature),
