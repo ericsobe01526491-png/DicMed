@@ -14,7 +14,7 @@ function compterVue(f) {
   try { if (sessionStorage.getItem("dicmed_vu_" + f.id)) return; sessionStorage.setItem("dicmed_vu_" + f.id, "1"); } catch {}
   try { dicmedSupabase.from("vues_fiches").insert({fiche_id: f.id, terme: f.terme}).then(() => {}, () => {}); } catch {}
 }
-const VERSION = "20261213a";
+const VERSION = "20261216a";
 const $ = s => document.querySelector(s);
 const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/[’']/g, " ").toLowerCase().trim();
 const store = {
@@ -22,6 +22,24 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 // Création d'éléments : tout le texte passe par textContent (pas de HTML injecté)
+// Une ligne « | a | b | » devient un tableau, « • a » ou « - a » une puce, le reste un paragraphe
+function blocs(v, t = x => x) {
+  const out = []; let ul = null, tab = null;
+  for (const l of [].concat(v).join("\n").split("\n").map(x => x.trim()).filter(Boolean)) {
+    const puce = l.match(/^(?:[•·▪–*-])\s+(.*)$/);
+    if (/^\|.*\|$/.test(l)) {
+      ul = null;
+      if (/^[|\s:-]+$/.test(l) && l.includes("-")) continue;
+      const titre = !tab;
+      if (titre) { tab = h("table", {}); out.push(h("div", {class: "tableau"}, tab)); }
+      tab.append(h("tr", {}, l.slice(1, -1).split("|").map(c => h(titre ? "th" : "td", {}, t(c.trim())))));
+    } else if (puce) {
+      tab = null; if (!ul) out.push(ul = h("ul", {}));
+      ul.append(h("li", {}, t(puce[1])));
+    } else { ul = tab = null; out.push(h("p", {}, t(l))); }
+  }
+  return out;
+}
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -193,7 +211,7 @@ function openFiche(id) {
     f.latin && h("p", {class: "latin"}, f.latin),
     f.synonymes && h("p", {class: "syn"}, "Aussi : " + [].concat(f.synonymes).join(", ")),
     f.nature && h("p", {class: "pill"}, "Nature : " + f.nature),
-    f.definition && h("p", {class: "lead"}, lier(f.definition, f, deja)),
+    f.definition && h("div", {class: "lead"}, blocs(f.definition, x => lier(x, f, deja))),
     figures(f)].filter(Boolean));
   const cles = Array.isArray(f.ordre_rubriques) ? f.ordre_rubriques.filter(k => k in f) : [...Object.keys(LABELS).filter(k => k in f), ...Object.keys(f).filter(k => !SKIP.has(k) && !(k in LABELS))];
   // Rubriques déroulantes : la première est ouverte, un bouton ouvre ou referme tout
@@ -203,7 +221,7 @@ function openFiche(id) {
     if (!(typeof v === "string" || (Array.isArray(v) && v.every(x => typeof x === "string")))) return;
     rubs.push(h("details", {class: "rub", open: rubs.length === 0},
       h("summary", {}, LABELS[k] || k.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())),
-      Array.isArray(v) ? h("ul", {}, v.map(x => h("li", {}, lier(x, f, deja)))) : h("p", {}, lier(v, f, deja))));
+      h("div", {class: "contenu"}, blocs(v, x => lier(x, f, deja)))));
   });
   if (rubs.length > 1) box.append(h("div", {class: "tout"}, h("button", {type: "button", class: "ghost",
     onclick: e => { const ouvrir = rubs.some(d => !d.open); rubs.forEach(d => { d.open = ouvrir; }); e.target.textContent = ouvrir ? "Tout replier" : "Tout déplier"; }}, "Tout déplier")));

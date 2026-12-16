@@ -33,6 +33,11 @@ window.Editeur = (function () {
     f.outils = fixe ? null : h("div", {class: "outils-champ"},
       mobile(f.k) ? h("button", {type: "button", title: "Monter", "aria-label": "Monter " + f.label, onclick: () => monter(f, -1)}, "↑") : null,
       mobile(f.k) ? h("button", {type: "button", title: "Descendre", "aria-label": "Descendre " + f.label, onclick: () => monter(f, 1)}, "↓") : null,
+      f.el.tagName === "TEXTAREA" && f.kind !== "json" ? h("button", {type: "button", class: "b-tab", onclick: () => {
+        const z = f.el, avant = z.value.slice(0, z.selectionEnd), apres = z.value.slice(z.selectionEnd);
+        z.value = avant + (avant && !avant.endsWith("\n") ? "\n" : "") + "| Colonne 1 | Colonne 2 |\n| valeur | valeur |" + (apres && !apres.startsWith("\n") ? "\n" : "") + apres;
+        z.focus(); changer();
+      }}, "+ Tableau") : null,
       f.kind !== "json" ? (f.vers = h("select", {"aria-label": "Déplacer le texte de " + f.label, onchange: e => transferer(f, e.target.value)})) : null);
     return f.bloc = h("div", {class: "champ"}, h("div", {class: "champ-tete"}, h("label", {for: "c-" + f.k}, f.label + (requis ? " *" : ""), AIDE[f.kind] ? h("small", {}, " — " + AIDE[f.kind]) : null), f.outils), f.el);
   }
@@ -147,7 +152,25 @@ window.Editeur = (function () {
     $("#e-statut").replaceChildren(puce(cur.statut || "brouillon"), existe ? h("span", {class: "vide"}, " version " + cur.version) : null,
       cur.publication_prevue ? h("span", {class: "puce p-a_verifier"}, "Programmée le " + new Date(cur.publication_prevue).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"})) : null, nonPubliee ? h("span", {class: "puce p-a_verifier"}, "Modifications non publiées") : null);
   }
-  function corps(v) { return typeof v === "string" ? h("p", {}, v) : kindOf(v) === "list" ? h("ul", {}, ...v.map(x => h("li", {}, x))) : h("pre", {}, JSON.stringify(v, null, 1)); }
+  // Une ligne « | a | b | » devient un tableau, « • a » ou « - a » une puce, le reste un paragraphe
+  function blocs(v, t = x => x) {
+    const out = []; let ul = null, tab = null;
+    for (const l of [].concat(v).join("\n").split("\n").map(x => x.trim()).filter(Boolean)) {
+      const puce = l.match(/^(?:[•·▪–*-])\s+(.*)$/);
+      if (/^\|.*\|$/.test(l)) {
+        ul = null;
+        if (/^[|\s:-]+$/.test(l) && l.includes("-")) continue;
+        const titre = !tab;
+        if (titre) { tab = h("table", {}); out.push(h("div", {class: "tableau"}, tab)); }
+        tab.append(h("tr", {}, l.slice(1, -1).split("|").map(c => h(titre ? "th" : "td", {}, t(c.trim())))));
+      } else if (puce) {
+        tab = null; if (!ul) out.push(ul = h("ul", {}));
+        ul.append(h("li", {}, t(puce[1])));
+      } else { ul = tab = null; out.push(h("p", {}, t(l))); }
+    }
+    return out;
+  }
+  function corps(v) { return typeof v === "string" || kindOf(v) === "list" ? h("div", {}, blocs(v)) : h("pre", {}, JSON.stringify(v, null, 1)); }
   function majApercu() {
     if ($("#e-apercu").hidden) return;
     const {c, terme} = lire(), rub = rubs[$("#e-type").value];
@@ -158,7 +181,7 @@ window.Editeur = (function () {
       c.latin ? h("p", {class: "vide"}, h("i", {}, c.latin)) : null,
       c.synonymes ? h("p", {class: "vide"}, "Aussi : " + [].concat(c.synonymes).join(", ")) : null,
       c.nature ? h("p", {}, "Nature : " + [].concat(c.nature).join(", ")) : null,
-      c.definition ? h("p", {class: "ap-def"}, [].concat(c.definition).join(" ")) : h("p", {class: "ap-manque"}, "Pas encore de définition"),
+      c.definition ? h("div", {class: "ap-def"}, blocs(c.definition)) : h("p", {class: "ap-manque"}, "Pas encore de définition"),
       ...figs.map(u => h("img", {src: u, alt: "Illustration", style: "max-width:100%;border-radius:8px"})),
       ...(c.ordre_rubriques || []).map(k => h("section", {}, h("h3", {}, (champs.find(f => f.k === k) || {}).label), corps(c[k]))),
       c.categorie ? h("p", {class: "vide"}, "Catégorie : " + c.categorie) : null].filter(Boolean));

@@ -114,6 +114,9 @@
   const norm = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const slug = s => norm(s).replace(/ /g, "-").slice(0, 80);
   let RUBM = null;
+  const SANS_PUCE = ["synonymes", "nature", "categorie", "systeme", "latin"];
+  const puces = el => [...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean).map((t, i) => (el.tagName === "OL" ? (i + 1) + ". " : "• ") + t);
+  const rangs = el => [...el.querySelectorAll("tr")].map(tr => "| " + [...tr.children].map(td => td.textContent.replace(/[|\s]+/g, " ").trim()).join(" | ") + " |");
   // Mode « numéroté » : « 1. Nom : … », « 2. Synonymes : … » (chaque fiche commence par « 1. Nom… », une ligne vide la termine)
   const SKIP = new Set(["id", "ordre_rubriques", "terme", "latin", "type", "systeme", "categorie", "resume", "synonymes", "definition", "nature", "src", "groupe", "ordre", "relu"]);
   function construireNumerote(doc, rubId, cat, sys, modele) {
@@ -121,6 +124,7 @@
     const brutes = []; let b = null, c = null, n = 0, prec = "";
     for (const el of doc.body.children) {
       const t = el.textContent.replace(/\s+/g, " ").trim(), tag = el.tagName, liste = tag === "UL" || tag === "OL";
+      if (tag === "TABLE" && b && c) { c.lignes.push(...rangs(el)); continue; }
       if (tag === "TABLE" || !t) { b = null; continue; }
       const m = liste ? null : t.match(/^(\d+)[.)]\s*(.*)$/), corps = m ? m[2] : t;
       const lab = liste ? null : corps.match(/^([^:：]{2,60}?)\s*[:：]\s*(.*)$/);
@@ -129,7 +133,7 @@
       const champ = b && !liste && ((m && +m[1] === n + 1) || (!m && lab && lab[1].split(/\s+/).length <= 5 && /^[A-ZÀ-ÝÉ]/.test(lab[1])));
       if (champ) {
         n++; c = {lib: (lab ? lab[1] : corps).trim(), lignes: lab && lab[2].trim() ? [lab[2].trim()] : [], liste: false}; b.champs.push(c);
-      } else if (b && c) { liste ? (c.lignes.push(...[...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean)), c.liste = true) : c.lignes.push(t); }
+      } else if (b && c) { liste ? (c.lignes.push(...puces(el)), c.liste = true) : c.lignes.push(t); }
       if (!liste) prec = t;
     }
     return brutes.map(b => {
@@ -139,6 +143,7 @@
         if (/^(nom|terme|mot|titre)( du parametre biologique)?$/.test(nl)) { f.terme = c.lignes.join(" ").replace(/[.\s]+$/, ""); continue; }
         const {k, kind} = cle(c.lib); if (!k || !c.lignes.length) continue;
         const genre = kind || (c.liste ? "list" : "text");
+        if (SANS_PUCE.includes(k)) c.lignes = c.lignes.map(l => l.replace(/^(•|\d+\.)\s+/, ""));
         if (genre === "list") f[k] = c.lignes.flatMap(l => c.liste ? [l] : l.split(";")).map(l => l.trim().replace(k === "synonymes" ? /\.$/ : /$^/, "")).filter(Boolean);
         else if (genre === "text") f[k] = c.lignes.join("\n");
         if (k in f && !SKIP.has(k)) ordre.push(k);
@@ -163,7 +168,8 @@
       if (tag === "H1") { f = {id: slug(t), terme: t, type: rubId, categorie: cat, ...(sys ? {systeme: sys} : {})}; fiches.push(f); ch = null; }
       else if (!f) continue;
       else if (tag === "H2" || tag === "H3") { ch = cle(t); if (!ch.k) ch = null; }
-      else if (tag === "UL" || tag === "OL") ajoute([...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean));
+      else if (tag === "UL" || tag === "OL") ajoute(ch && SANS_PUCE.includes(ch.k) ? [...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean) : puces(el));
+      else if (tag === "TABLE") ajoute(rangs(el));
       else ajoute([t]);
     }
     return fiches;
