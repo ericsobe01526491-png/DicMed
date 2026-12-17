@@ -100,7 +100,7 @@ window.Editeur = (function () {
         h("input", {id: "e-img", type: "file", accept: "image/jpeg,image/png,image/webp", multiple: true})),
       h("div", {class: "champ"}, h("label", {for: "e-add"}, "Ajouter un champ"),
         h("select", {id: "e-add"}, h("option", {value: ""}, "Choisir…"), ...dispo.map(m => h("option", {value: m.k}, m.label)), h("option", {value: "__autre"}, "Autre champ…"))),
-      tech.length ? h("details", {}, h("summary", {}, "Champs techniques (sources, relecture, ordre)"), ...tech.map(champ)) : null);
+      tech.length ? h("details", {}, h("summary", {}, "Champs techniques (sources, relecture, ordre)"), ...tech.map(champ)) : "");
     normaux.forEach(champ); ranger();
     figs = Array.isArray(cur.contenu.illustrations) ? [...cur.contenu.illustrations] : []; rendreFigs();
     $("#e-img").onchange = ajouterImages;
@@ -248,6 +248,21 @@ window.Editeur = (function () {
   }
 
   async function quitter() { if (dirty && cur && $("#e-terme") && $("#e-terme").value.trim()) await enregistrer(null, true); dirty = false; clearTimeout(timer); }
+  // Ancienne fiche encore dans les fichiers de DicMed : ajoutée à Supabase comme « déjà publiée » à sa première ouverture
+  async function reprendre(id) {
+    for (const chemin of ["../data/termes.json", "../data/bio.json", "../termes.json", "../bio.json"]) {
+      const rep = await fetch(chemin).catch(() => null);
+      if (!rep || !rep.ok) continue;
+      const json = await rep.json(), f = (Array.isArray(json) ? json : json.termes || json.fiches || []).find(x => x.id === id);
+      if (!f) continue;
+      const date = new Date(json.genere_le || Date.now()).toISOString();
+      const r = await sb.from("fiches").insert({id, terme: f.terme.trim(), type: f.type, contenu: f, statut: "publie", contenu_publie: f, en_ligne: true, publie_le: date, maj_publique: date}).select().single();
+      if (r.error) throw r.error;
+      return r.data;
+    }
+    return null;
+  }
+
   async function ouvrir(id) {
     await quitter();
     if (!rubs) { const r = await sb.from("rubriques").select("id,nom,modele").order("ordre"); rubs = Object.fromEntries((r.data || []).map(x => [x.id, x])); }
@@ -256,8 +271,10 @@ window.Editeur = (function () {
     info(""); $("#e-hist").hidden = true;
     if (id) {
       const r = await sb.from("fiches").select("*").eq("id", id).maybeSingle();
-      if (r.error || !r.data) { location.hash = "#fiches"; return info("Fiche introuvable.", true); }
-      cur = r.data; existe = true;
+      let ligne = r.data, motif = r.error && r.error.message;
+      if (!ligne && !motif) { info("Ouverture de la fiche…"); try { ligne = await reprendre(id); info(""); } catch (e) { motif = e.message; } }
+      if (!ligne) { vue("fiches"); return info("Impossible d’ouvrir la fiche « " + id + " » : " + (motif || "introuvable dans Supabase et dans les fichiers de DicMed."), true); }
+      cur = ligne; existe = true;
     } else { cur = {type: Object.keys(rubs)[0] || "jargon", terme: "", contenu: {}, statut: "brouillon", version: 1}; existe = false; }
     dirty = false; $("#e-apercu").hidden = false; $(".e-grille").classList.add("avec"); formulaire(); $("#e-prog").value = localeISO(cur.publication_prevue); entete(); etat("");
   }
