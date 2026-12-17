@@ -133,33 +133,58 @@
   const rangs = el => [...el.querySelectorAll("tr")].map(tr => "| " + [...tr.children].map(td => td.textContent.replace(/[|\s]+/g, " ").trim()).join(" | ") + " |");
   // Mode « numéroté » : « 1. Nom : … », « 2. Synonymes : … » (chaque fiche commence par « 1. Nom… », une ligne vide la termine)
   const SKIP = new Set(["id", "ordre_rubriques", "terme", "latin", "type", "systeme", "categorie", "resume", "synonymes", "definition", "nature", "src", "groupe", "ordre", "relu"]);
+  // Libellés reconnus même sans « : » ni numéro, pour éviter qu'un champ avale le suivant
+  const ALIAS = {def: "definition", definitions: "definition", "definition medicale": "definition", abreviations: "abreviation"};
+  const CONNUS = ["definition", "abreviation", "synonymes", "nom latin", "latin", "nature", "etymologie", "causes", "symptomes", "signes", "traitement", "diagnostic", "fonction", "role", "signification", "complications", "prevention"];
+  const connu = (lib, modele) => { let n = norm(lib).replace(/[.\s]+$/, ""); n = ALIAS[n] || n; return CONNUS.includes(n) || modele.some(x => norm(x.label) === n) ? n : null; };
+  // Une phrase rangée dans un champ court est presque toujours la définition
+  const COURTS = /^(nom|terme|mot|titre|abreviation|latin|nom latin|synonymes|nature)$/;
+  const phrase = t => { const n = t.split(/\s+/).length; return n >= 9 || (n >= 6 && /[.!?]$/.test(t)); };
+  function etiquette(t, modele) {
+    const deux = t.match(/^([^:：]{2,60}?)\s*[:：]\s*(.*)$/);
+    if (deux) return deux;
+    const tiret = t.match(/^(.{2,40}?)(?:\s+-\s+|\s*[–—]\s*)(.+)$/);
+    if (tiret && connu(tiret[1], modele)) return tiret;
+    return connu(t, modele) ? [t, t, ""] : null;
+  }
   function construireNumerote(doc, rubId, cat, sys, modele) {
     const cle = lib => { const n = norm(lib), m = modele.find(x => norm(x.label) === n || x.k === n.replace(/ /g, "_")); return m ? {k: m.k, kind: m.kind} : {k: n.replace(/ /g, "_"), kind: null}; };
-    const brutes = []; let b = null, c = null, n = 0, prec = "";
-    for (const el of doc.body.children) {
+    const brutes = []; let b = null, c = null, n = 0, prec = "", vide = false;
+    // Des champs saisis en liste Word (« • Définition : … ») redeviennent des lignes
+    const elements = [...doc.body.children].flatMap(el => (el.tagName === "UL" || el.tagName === "OL") && [...el.querySelectorAll("li")].some(li => { const x = texteLi(li).match(/^([^:：]{2,40}?)\s*[:：]/); return x && connu(x[1], modele); })
+      ? [...el.querySelectorAll("li")].map(li => { const q = doc.createElement("p"); q.textContent = texteLi(li); return q; }) : [el]);
+    for (const el of elements) {
       const t = el.textContent.replace(/\s+/g, " ").trim(), tag = el.tagName, liste = tag === "UL" || tag === "OL";
       if (tag === "TABLE" && b && c) { c.lignes.push(...rangs(el)); continue; }
-      if (tag === "TABLE" || !t) { b = null; continue; }
+      if (!t) { vide = true; continue; }
+      if (tag === "TABLE") { b = null; continue; }
       const m = liste ? null : t.match(/^(\d+)[.)]\s*(.*)$/), corps = m ? m[2] : t;
-      const lab = liste ? null : corps.match(/^([^:：]{2,60}?)\s*[:：]\s*(.*)$/);
+      const lab = liste ? null : etiquette(corps, modele);
+      const reconnu = lab && connu(lab[1], modele);
       const debut = !liste && /^(nom|terme|mot|titre)\b/i.test(corps) && (m ? +m[1] === 1 : !!lab);
-      if (debut) { b = {titre: prec, champs: []}; brutes.push(b); n = 0; }
-      const champ = b && !liste && ((m && +m[1] === n + 1) || (!m && lab && lab[1].split(/\s+/).length <= 5 && /^[A-ZÀ-ÝÉ]/.test(lab[1])));
+      if (debut) { b = {titre: prec, champs: []}; brutes.push(b); n = 0; vide = false; }
+      const champ = b && !liste && (reconnu || (m && +m[1] === n + 1) || (!m && lab && lab[1].split(/\s+/).length <= 5 && /^[A-ZÀ-ÝÉ]/.test(lab[1])));
       if (champ) {
-        n++; c = {lib: (lab ? lab[1] : corps).trim(), lignes: lab && lab[2].trim() ? [lab[2].trim()] : [], liste: false}; b.champs.push(c);
-      } else if (b && c) { liste ? (c.lignes.push(...puces(el)), c.liste = true) : c.lignes.push(t); }
+        n++; c = {lib: (lab ? lab[1] : corps).trim(), lignes: lab && lab[2].trim() ? [lab[2].trim()] : [], liste: false}; b.champs.push(c); vide = false;
+      } else if (b && c) {
+        if (liste) { c.lignes.push(...puces(el)); c.liste = true; }
+        else if (COURTS.test(norm(c.lib)) && phrase(t)) {
+          c = {lib: "Définition", lignes: [t], liste: false}; b.champs.push(c); vide = false;
+        } else if (!vide || !c.lignes.length) { c.lignes.push(t); vide = false; }
+      }
       if (!liste) prec = t;
     }
     return brutes.map(b => {
       const f = {type: rubId, categorie: cat, ...(sys ? {systeme: sys} : {})}, ordre = [];
+      for (const c of b.champs) if (/^abreviations?$/.test(norm(c.lib)) && c.lignes[0] && phrase(c.lignes[0])) c.lib = "Définition";
       for (const c of b.champs) {
         const nl = norm(c.lib);
         if (/^(nom|terme|mot|titre)( du parametre biologique)?$/.test(nl)) { f.terme = c.lignes.join(" ").replace(/[.\s]+$/, ""); continue; }
-        const {k, kind} = cle(c.lib); if (!k || !c.lignes.length) continue;
+        const {k, kind} = cle(connu(c.lib, modele) === "definition" ? "Définition" : c.lib); if (!k || !c.lignes.length) continue;
         const genre = kind || (c.liste ? "list" : "text");
         if (SANS_PUCE.includes(k)) c.lignes = c.lignes.map(l => l.replace(/^(•|\d+\.)\s+/, ""));
         if (genre === "list") f[k] = c.lignes.flatMap(l => c.liste ? [l] : l.split(";")).map(l => l.trim().replace(k === "synonymes" ? /\.$/ : /$^/, "")).filter(Boolean);
-        else if (genre === "text") f[k] = c.lignes.join("\n");
+        else if (genre === "text") f[k] = [f[k], c.lignes.join("\n")].filter(Boolean).join("\n");
         if (k in f && !SKIP.has(k)) ordre.push(k);
       }
       if (!f.terme) f.terme = b.titre.replace(/^(\d+\.|FICHE \d+ —)\s*/, "");
@@ -184,6 +209,7 @@
       else if (tag === "H2" || tag === "H3") { ch = cle(t); if (!ch.k) ch = null; }
       else if (tag === "UL" || tag === "OL") ajoute(ch && SANS_PUCE.includes(ch.k) ? [...el.querySelectorAll("li")].map(li => li.textContent.trim()).filter(Boolean) : puces(el));
       else if (tag === "TABLE") ajoute(rangs(el));
+      else if (ch && COURTS.test(norm(ch.k.replace(/_/g, " "))) && phrase(t)) { ch = cle("Définition"); ajoute([t]); }
       else ajoute([t]);
     }
     return fiches;
